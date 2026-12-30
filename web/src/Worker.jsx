@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { getPrefs, tone } from './prefs'
+import { dressed, getPrefs, isHacker, tone, useHacker } from './prefs'
 
 // Свёрнут ли кабан: одно значение на все экраны, переживает перезагрузку.
 const KEY = 'caban.folded', subs = new Set()
@@ -31,11 +31,25 @@ export const poses = {
   stop: (t) => ({ x: 60, y: 1, hx: 0, hy: 4 + sin(t * 1.3) * 0.7, tilt: 0.1, l: [50, 42], r: [70, 42], look: 0, ly: 0, sleep: true }),
 }
 
-export function scene(g, act, t, p, ground = true, pet = getPrefs().pet) {
+// Костюм хакера: толстовка с капюшоном, тёмные очки и бегущий код.
+// Чёрная ткань на чёрном фоне не видна, поэтому у неё светлый кант.
+const HOOD = '#2f2f35', FOLD = '#26262a', EDGE = '#6d6d78', GLOW = '#7dffb2'
+
+export function scene(g, act, t, p, ground = true, pet = getPrefs().pet, hack = isHacker()) {
+  const on = hack ? 1 - (1 - dressed()) ** 3 : 0
   const C = { ...coats[pet], white: '#fff', ink: '#17120e', eye: tone.brand, add: tone.add, del: tone.del, dim: tone.dim }
   const oval = (x, y, a, b, c, r = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill() }
   const line = (c, w, ...q) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke() }
   const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
+
+  // Код сыплется по бокам, пока место не занято другими предметами.
+  if (hack && ['idle', 'read', 'say'].includes(act)) for (let i = 0; i < 10; i++) {
+    const right = i > 4
+    if (right && act === 'say') continue
+    const x = right ? 90 + (i - 5) * 6 : 6 + i * 6, head = (t * (15 + (i * 7) % 11) + i * 23) % 74 - 8
+    for (let k = 0; k < 7; k++) { const y = floor((head - k * 3.4) / 3.4) * 3.4; if (y < -6 || y > 46 || (i * 5 + floor(y) * 3 + floor(t * 3)) % 5 === 0) continue; g.globalAlpha = on * (k ? 0.85 - k * 0.07 : 1); box(x, y, 2, 2, k ? (k < 3 ? '#4fae7c' : '#2c5946') : GLOW) }
+    g.globalAlpha = 1
+  }
 
   // Пол: во время тестов бежит навстречу.
   if (ground || act === 'run') for (let x = 0; x < W; x += 4) box(act === 'run' ? ((x - t * 45) % W + W) % W : x, FLOOR + 1, act === 'run' ? 2 : 1, 1, C.dim)
@@ -56,7 +70,16 @@ export function scene(g, act, t, p, ground = true, pet = getPrefs().pet) {
     oval(p.x, 34.5 + p.y, 8.6, 11, C.coat); oval(p.x, 33 + p.y, 5, 9, C.snout)
   }
 
+  if (hack) {
+    // Толстовка: корпус, карман и шнурки.
+    g.globalAlpha = on
+    oval(p.x, 34.5 + p.y, 10, 11.2, EDGE); oval(p.x, 34.5 + p.y, 8.8, 10, HOOD); line(EDGE, 1, [p.x - 5, 42 + p.y], [p.x - 4, 38 + p.y], [p.x + 4, 38 + p.y], [p.x + 5, 42 + p.y]); line(FOLD, 1.2, [p.x, 29 + p.y], [p.x, 37 + p.y])
+    for (const d of [-1, 1]) line('#e8fff2', 1.1, [p.x + d * 2.4, 28 + p.y], [p.x + d * 2.7, 34 + p.y + sin(t * 3 + d) * 0.4])
+    g.globalAlpha = 1
+  }
+
   g.save(); g.translate(p.x + p.hx, 18 + p.y + p.hy); g.rotate(p.tilt ?? 0)
+  if (hack) { g.globalAlpha = on; oval(0, 0.6, 14, 13.8, EDGE); oval(0, 0.8, 12.8, 12.6, HOOD); oval(0, 1.4, 11, 11, FOLD); g.globalAlpha = 1 }
   if (pet === 'boar') {
     // Морда кабана: уши, хохолок, янтарные глаза, пятачок и клыки.
     const ear = sin(t * 6) * 0.06 * (act === 'stop' ? 0 : 1)
@@ -96,6 +119,15 @@ export function scene(g, act, t, p, ground = true, pet = getPrefs().pet) {
     }
     oval(p.look * 0.8, 3.2, 2.3, 1.7, C.ink)
   }
+  if (hack) {
+    // Край капюшона надо лбом, между ушами, и очки: падают сверху, по стёклам бежит блик.
+    g.globalAlpha = on; g.strokeStyle = HOOD; g.lineWidth = 3; g.lineCap = 'butt'; g.beginPath(); g.ellipse(0, 1, 11.6, 11.4, 0, PI * 1.2, PI * 1.8); g.stroke(); g.globalAlpha = 1
+    const y = (pet === 'boar' ? -5.6 : -4.4) - (1 - on) * 26 + (p.sleep ? 1.4 : 0), slip = p.dizzy ? 0.28 : 0
+    g.save(); g.rotate(slip)
+    box(-10.4, y, 20.8, 1.7, GLOW)
+    for (const d of [-1, 1]) { const x = d * 5 - 4; box(x, y + 1.2, 8, 5, GLOW); box(x + 1.2, y + 1.7, 5.6, 3.3, '#0a120e'); const s = (t * 5 + d) % 9; if (s < 5) box(x + 1.2 + s * 0.9, y + 1.7, 1.2, 3.3, '#c9ffe0') }
+    g.restore()
+  }
   g.restore()
 
   // Предметы перед кабаном
@@ -111,7 +143,7 @@ export function scene(g, act, t, p, ground = true, pet = getPrefs().pet) {
     box(47, 40, 26, 8, '#55555c'); box(58.5, 42.5, 3, 3, C.eye); box(43, 47.5, 34, 1.5, C.snout)
   }
   // Руки
-  for (const [d, h] of [[-1, p.l], [1, p.r]]) { line(C.deep, 3.5, [p.x + d * 7, 29.5 + p.y], [(p.x + d * 12 + h[0]) / 2, (32 + p.y + h[1]) / 2], h); oval(h[0], h[1], 2.2, 2.2, C.paw) }
+  for (const [d, h] of [[-1, p.l], [1, p.r]]) { const arm = [[p.x + d * 7, 29.5 + p.y], [(p.x + d * 12 + h[0]) / 2, (32 + p.y + h[1]) / 2], h]; if (hack && on > 0.5) { line(EDGE, 5.4, ...arm); line(HOOD, 3.2, ...arm) } else line(C.deep, 3.5, ...arm); oval(h[0], h[1], 2.2, 2.2, C.paw) }
   if (act === 'find') { const h = p.d > 0 ? p.r : p.l; line(C.snout, 1.8, h, [h[0] + p.d * 3, h[1] - 4]); g.strokeStyle = C.eye; g.lineWidth = 1.8; g.beginPath(); g.arc(h[0] + p.d * 5, h[1] - 9, 5, 0, 7); g.stroke() }
   if (act === 'say') { for (let i = 0; i < 3; i++) oval(86 + i * 7, 13, 1.7, 1.7 + Math.max(0, sin(t * 5 - i)) * 0.9, sin(t * 5 - i) > 0 ? C.eye : C.dim); oval(75, 19, 1.3, 1.3, C.dim); g.strokeStyle = C.dim; g.lineWidth = 1.3; g.beginPath(); g.ellipse(93, 13, 15, 8, 0, 0, 7); g.stroke() }
   if (act === 'trip') for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; oval(p.x + 6 + cos(a) * 15, 10 + sin(a) * 3, 1.5, 1.5, C.del) }
@@ -150,7 +182,7 @@ export function actOf(pb, session) {
 }
 
 export default function Worker({ act, bad, ms, text, bare, pet, className = '' }) {
-  const small = useFolded()
+  const small = useFolded(), hacker = useHacker()
   const ref = useRef(null), now = useRef({})
   // Время начала действия нужно, чтобы падение случилось к концу прогона.
   if (now.current.act !== act) now.current = { act, bad, ms, at: performance.now() }
@@ -186,7 +218,7 @@ export default function Worker({ act, bad, ms, text, bare, pet, className = '' }
     c.redraw = () => still && draw(performance.now())
     return () => { io.disconnect(); ro.disconnect(); cancelAnimationFrame(raf); removeEventListener('pointermove', move) }
   }, [])
-  useEffect(() => { ref.current.redraw() }, [act, pet])
+  useEffect(() => { ref.current.redraw() }, [act, pet, hacker])
   return (
     <div className={`flex min-h-0 flex-col overflow-hidden ${className}`}>
       <canvas ref={ref} role="img" aria-label={`Кабан: ${text}`} className={`min-h-0 w-full flex-1 transition-opacity duration-300 ${small && !bare ? 'opacity-0' : ''}`} />

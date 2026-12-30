@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Check, FileText, ListChecks, Loader2, Paperclip, Pencil, Search, Slash, Square, Terminal, X } from 'lucide-react'
 import Worker, { actOf, useFolded } from './Worker'
 import Select from './Select'
-import { menu, modelOf, upload, useModels } from './api'
-import { getPrefs } from './prefs'
+import { Sparks } from './Aliberated'
+import { FREE, menu, modelOf, upload, useModels } from './api'
+import { getPrefs, setFree, useFree } from './prefs'
 
 export function usePlayback(session, { play = true, finished = false } = {}) {
   const total = session.steps.length
@@ -161,6 +162,7 @@ export function Composer({ onSend, onStop, running, placeholder, rows = 2, label
   const [mode, setMode] = useState(getPrefs().mode)
   const models = useModels()
   const model = modelOf(models)
+  const free = useFree()
   const area = useRef(null)
   useEffect(() => { if (fill) { setV(fill.text); area.current.focus() } }, [fill])
   const [files, setFiles] = useState([])
@@ -185,7 +187,7 @@ export function Composer({ onSend, onStop, running, placeholder, rows = 2, label
     const t = v.trim() || (ready.length ? '' : example)
     if ((!t && !ready.length) || loading || sending.current) return
     sending.current = true; setV('')
-    Promise.resolve(onSend(t || '', mode, model, ready.map((f) => f.id))).then((ok) => {
+    Promise.resolve(onSend(t || '', mode, free && model ? FREE : model, ready.map((f) => f.id))).then((ok) => {
       sending.current = false
       if (ok) setFiles((now) => now.filter((f) => !ready.some((r) => r.k === f.k)))
       else if (plain) setV((now) => now || t || '')
@@ -227,7 +229,10 @@ export function Composer({ onSend, onStop, running, placeholder, rows = 2, label
           {['Код', 'План'].map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
             className={`px-2 py-1 transition-colors sm:px-2.5 ${mode === m ? 'bg-line text-fg' : 'text-faint hover:text-soft'}`}>{m}</button>)}
         </div>}
-        {!plain && <Select label="Модель" value={model} options={menu(models)} onChange={() => {}} className="h-8 px-2 text-[13px] text-soft hover:bg-raise hover:text-fg" />}
+        {!plain && <span className="relative min-w-0">
+          {free && <Sparks className="-inset-x-5 -top-14 -bottom-4 h-[calc(100%+4.5rem)] w-[calc(100%+2.5rem)]" />}
+          <Select label="Модель" value={model} options={menu(models)} onChange={() => {}} free={{ on: free, set: setFree, off: !/deepseek/i.test(model) }} className={`relative h-8 max-w-full px-2 text-[13px] hover:bg-raise ${free ? 'text-brand' : 'text-soft hover:text-fg'}`} />
+        </span>}
         {running && onStop && <button type="button" onClick={onStop} className="flex h-8 items-center gap-2 bg-raise px-3 text-[13px] hover:bg-line"><Square size={11} fill="currentColor" />Стоп</button>}
         <button className="ml-auto flex h-8 items-center gap-1.5 bg-fg px-3 text-[13px] font-medium text-ink transition-colors hover:bg-brand">{label}<ArrowUp size={14} className="max-sm:hidden" /></button>
       </div>

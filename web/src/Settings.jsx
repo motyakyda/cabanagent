@@ -56,6 +56,7 @@ function General() {
       </Row>
       <Row name="Персонаж" hint="Меняется на всех экранах вместе с логотипом."><Pick label="Персонаж" value={p.pet} onPick={(pet) => setPrefs({ pet })} items={pets.map(([id, name]) => [id, name, <Face key={id} pet={id} size={20} />])} /></Row>
       <Row name="Показывать его во время работы" hint="В рабочем экране он занимает место под правками."><Switch label="Показывать персонажа во время работы" on={!folded} onClick={() => setFolded(!folded)} /></Row>
+      <Row name="Костюм хакера" hint="В режиме Aliberated персонаж надевает капюшон и тёмные очки."><Switch label="Костюм хакера" on={p.hacker} onClick={() => setPrefs({ hacker: !p.hacker })} /></Row>
     </Group>
   </>
 }

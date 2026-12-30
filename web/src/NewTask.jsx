@@ -3,7 +3,7 @@ import { GitBranch } from 'lucide-react'
 import Select from './Select'
 import { Composer } from './session'
 import { api, loadTasks, useMe, useRepos } from './api'
-import { blend, getPrefs, tone } from './prefs'
+import { blend, getPrefs, tone, useHacker } from './prefs'
 import { dots, mix, poses, scene } from './Worker'
 
 const ideas = {
@@ -46,7 +46,8 @@ export default function NewTask() {
   const [fill, setFill] = useState(draft)
   const [asleep, setAsleep] = useState(false)
   const [away, setAway] = useState(false)
-  const shown = hover || text, mood = guess(shown)
+  const shown = hover || text, mood = guess(shown), hacker = useHacker()
+  useEffect(() => { live.current.active = performance.now(); setAsleep(false); live.current.draw?.() }, [hacker])
 
   useEffect(() => { const L = live.current; L.text = shown; L.act = mood.act; L.typed = L.active = performance.now(); setAsleep(false); L.draw?.() }, [shown])
 
@@ -129,7 +130,7 @@ export default function NewTask() {
       <div className="relative mt-auto w-full max-w-[820px] self-center px-4 pb-6 md:px-8 md:pb-10">
         <div ref={desk}>{!me.keys.length && <p className="mb-2 border border-brand bg-ink px-4 py-3 text-[14px]">{!me.team ? 'Чтобы я заработал, нужен твой ключ CabanLabs.' : me.boss ? 'Команде нужен свой ключ CabanLabs: из него оплачиваются общие задачи.' : 'Владелец команды ещё не добавил ключ CabanLabs.'} {me.boss && <a href="#/settings" className="text-brand underline underline-offset-4">Добавить ключ</a>}</p>}<Composer rows={2} focus attach below commands={[{ name: 'settings', hint: 'Настройки', run: () => { location.hash = '#/settings' } }]} label="Запустить" fill={fill} onType={(v) => { setText(v); setErr('') }} onSend={send} placeholder="Опиши, что сделать" /></div>
         <div className="flex min-h-11 flex-wrap items-center gap-x-4 bg-ink px-1 text-[13px] text-faint">
-          <p role="status" className={err ? 'text-del' : 'text-soft'}>{err ? <>{err}{/ключ/.test(err) && <> <a href="#/settings" className="text-fg underline underline-offset-4">Открыть</a></>}</> : away ? 'Побежал!' : asleep ? 'Задремал. Пошевели мышкой' : mood.line}</p>
+          <p role="status" className={err ? 'text-del' : 'text-soft'}>{err ? <>{err}{/ключ/.test(err) && <> <a href="#/settings" className="text-fg underline underline-offset-4">Открыть</a></>}</> : away ? 'Побежал!' : asleep ? 'Задремал. Пошевели мышкой' : hacker && !shown.trim() ? 'Капюшон надет. Жду задачу' : mood.line}</p>
           <Select label="Репозиторий" value={repo} onChange={(v) => { if (v === 'github') location.hash = '#/settings'; else setRepo(v) }} icon={<GitBranch size={13} />} className="ml-auto h-8 px-2 font-mono text-soft hover:bg-raise hover:text-fg"
             options={[{ value: '', label: 'Без репозитория' }, ...repos.map((r) => ({ value: r.name, label: r.name, note: r.private ? 'закрытый' : undefined })), ...(me.github ? [] : [{ value: 'github', label: 'Подключить GitHub', note: 'в настройках' }])]} />
         </div>

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 
 // Настройки живут в браузере и сразу применяются на всех экранах.
 const KEY = 'caban.prefs', subs = new Set()
-export const defaults = { pet: 'corgi', theme: 'night', name: '', nick: '', wishes: '', mail: '', notify: false, model: '', mode: 'Код', ask: 'risky', space: 0 }
+export const defaults = { pet: 'corgi', theme: 'night', name: '', nick: '', wishes: '', mail: '', notify: false, model: '', mode: 'Код', ask: 'risky', space: 0, hacker: true }
 export const themes = [['night', 'Ночь'], ['forest', 'Лес'], ['deep', 'Глубина'], ['sunset', 'Закат'], ['paper', 'Бумага'], ['marsh', 'Зефир']]
 export const pets = [['corgi', 'Корги'], ['boar', 'Кабан']]
 let prefs = defaults
@@ -33,6 +33,15 @@ export function setPrefs(next) {
   paint(); subs.forEach((f) => f())
 }
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, getPrefs)
+
+// Режим Aliberated живёт до перезагрузки. В нём зверь переодевается в хакера, если это не выключено в настройках.
+let free = false, since = 0
+export const setFree = (v) => { free = v; since = performance.now(); subs.forEach((f) => f()) }
+export const useFree = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => free)
+export const isHacker = () => free && prefs.hacker
+export const useHacker = () => { usePrefs(); return useFree() && prefs.hacker }
+// Насколько костюм уже надет: 0 только начал, 1 готово.
+export const dressed = () => Math.min(1, (performance.now() - since) / 550)
 
 // Новая тема расходится кругом от места нажатия.
 export function setTheme(theme, x = innerWidth / 2, y = innerHeight / 2) {

@@ -36,9 +36,10 @@ export const [getTasks, setTasks, useTasks] = box(null)
 
 // Модель по умолчанию: выбранная в настройках, иначе DeepSeek, иначе первая из списка.
 // На выбор одна работающая модель. Какой именно DeepSeek доступен, решают ключи: берём основной v4.1, а не снимки с датой.
-export const modelOf = (list) => list.find((m) => /^deepseek-v4\.1[a-z-]*$/i.test(m)) || list.find((m) => /deepseek/i.test(m)) || ''
-export const nameOf = (id) => (/deepseek/i.test(id) ? 'DeepSeek v4.1 (Last)' : id)
-export const menu = (list) => [{ value: modelOf(list), label: 'DeepSeek v4.1 (Last)', note: modelOf(list) ? '' : 'Нужен ключ с доступом к DeepSeek' }, { value: 'soon', label: 'GPT 6.3 Astra (скоро)', disabled: true }]
+export const FREE = 'deepseek-v4.1-flash-aliberated' // на неё идут запросы в режиме Aliberated
+export const modelOf = (all, list = all.filter((m) => !/aliberated/i.test(m))) => list.find((m) => /^deepseek-v4\.1[a-z-]*$/i.test(m)) || list.find((m) => /deepseek/i.test(m)) || ''
+export const nameOf = (id) => (id === FREE ? 'DeepSeek v4.1 Aliberated' : /deepseek/i.test(id) ? 'DeepSeek v4.1 (Last)' : id)
+export const menu = (list) => [{ value: modelOf(list), label: 'DeepSeek v4.1 (Last)', brand: 'deepseek', note: modelOf(list) ? '' : 'Нужен ключ с доступом к DeepSeek' }, { value: 'soon', label: 'GPT 6.3 Astra (скоро)', brand: 'gpt', disabled: true }]
 
 export function enter(me) {
   // Сервер говорит, в каком пространстве мы на самом деле: из команды могли исключить.
