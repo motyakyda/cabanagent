@@ -277,6 +277,9 @@ async def follow(b, conv, root):
     async with websockets.connect(f'{b.url.replace("http", "ws", 1)}/sockets/events/{conv}?resend_mode=all', max_size=None, open_timeout=10) as ws:
         await ws.send(json.dumps({'type': 'auth', 'session_api_key': b.key}))
         queue = asyncio.Queue()
+        gate.ears.setdefault(conv, set()).add(queue)
+        if now := gate.progress(root.rsplit('/', 1)[-1]):
+            queue.put_nowait(now)
 
         async def pump():
             try:
@@ -302,6 +305,8 @@ async def follow(b, conv, root):
                 for m in batch:
                     if m is None:
                         end = True
+                    elif isinstance(m, dict):  # новость от шлюза, а не от движка
+                        out.append(m)
                     else:
                         out += items(json.loads(m), root)
                 if out:
@@ -310,6 +315,9 @@ async def follow(b, conv, root):
                     return
         finally:
             job.cancel()
+            gate.ears.get(conv, set()).discard(queue)
+            if not gate.ears.get(conv):
+                gate.ears.pop(conv, None)
 
 
 HUNK = re.compile(r'@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@')

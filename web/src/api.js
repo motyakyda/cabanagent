@@ -107,19 +107,20 @@ export function stateOf(status, phase, blank, place) {
 
 // Живая лента задачи. Шаги с одинаковым id дополняют друг друга: сначала действие, потом его результат.
 export function useStream(id, turn) {
-  const [s, set] = useState({ items: [], status: null, tokens: 0 })
+  const [s, set] = useState({ items: [], status: null, tokens: 0, compact: null })
   const cur = useRef(null)
   useEffect(() => {
     const es = new EventSource(`/api/tasks/${id}/stream`)
-    cur.current = { map: new Map(), status: null, tokens: 0 }
+    cur.current = { map: new Map(), status: null, tokens: 0, compact: null }
     es.onmessage = (e) => {
       const c = cur.current
       for (const i of JSON.parse(e.data)) {
-        if (i.t === 'reset') { c.map = new Map(); c.fresh = true } else if (i.t === 'status') c.status = i.status || c.status
+        if (i.t === 'reset') { c.map = new Map(); c.fresh = true; c.compact = null } else if (i.t === 'status') c.status = i.status || c.status
         else if (i.t === 'usage') c.tokens = i.tokens
+        else if (i.t === 'compact') c.compact = i.on ? { at: Date.now() - i.passed * 1000, eta: i.eta } : null
         else if (i.t || c.map.has(i.id)) c.map.set(i.id, { ...c.map.get(i.id), ...i })
       }
-      set({ items: [...c.map.values()], status: c.status, tokens: c.tokens })
+      set({ items: [...c.map.values()], status: c.status, tokens: c.tokens, compact: c.compact })
     }
     es.onerror = () => { if (es.readyState === 2) { set((v) => ({ ...v, status: 'lost' })); api('/me').catch(() => {}) } }
     return () => es.close()

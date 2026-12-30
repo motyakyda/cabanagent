@@ -80,6 +80,15 @@ const take = ({ models, ...me }) => { setMe(me); setModels(models) }
 const hub = (me) => { setMe(me); refresh() }
 
 const asks = { risky: 'Перед опасными командами, по оценке модели.', all: 'Перед каждым действием. Надёжно, но медленно.', never: 'Делает всё сам. Наружу правки всё равно уходят только по твоей кнопке.' }
+const limits = { 0: 'Выключен. Сожмёт только очень длинный разговор, чтобы он не сломался.', 32000: 'Сжимает часто. Дешевле, но агент быстрее забывает подробности.', 64000: 'Сжимает, когда разговор дорастёт примерно до 64 тыс. токенов.', 100000: 'Сжимает редко. Агент помнит больше, но каждый шаг дороже.' }
+function AutoCompact() {
+  const me = useMe(), [err, setErr] = useState('')
+  const set = (limit) => { setErr(''); api('/compact', { limit }, 'PUT').then(setMe, (e) => setErr(e.message)) }
+  const items = [[0, 'Выкл'], [32000, '32 тыс.'], [64000, '64 тыс.'], [100000, '100 тыс.']]
+  return <Row name="Автокомпакт" hint={<>{limits[me.compact]} Действует во всех чатах сразу.{err && <span className="block text-del">{err}</span>}</>}>
+    {me.boss ? <Pick label="Автокомпакт" value={me.compact} onPick={set} items={items} /> : <span className="shrink-0 text-[14px] text-soft">{items.find(([id]) => id === me.compact)?.[1]}</span>}
+  </Row>
+}
 function Agent() {
   const p = usePrefs(), me = useMe(), models = useModels()
   return <>
@@ -96,6 +105,7 @@ function Agent() {
       <Row name="С чего начинать" hint={p.mode === 'Код' ? 'Сразу вносит правки.' : 'Сначала только читает и пишет план. Менять файлы в это время не может.'}><Pick label="С чего начинать" value={p.mode} onPick={(mode) => setPrefs({ mode })} items={[['Код', 'Код'], ['План', 'План']]} /></Row>
       <Row name="Когда спрашивать разрешения" hint={asks[p.ask]}><Pick label="Когда спрашивать разрешения" value={p.ask} onPick={(ask) => setPrefs({ ask })} items={[['risky', 'Опасное'], ['all', 'Всегда'], ['never', 'Никогда']]} /></Row>
     </Group>
+    <Group title="Память"><AutoCompact /></Group>
   </>
 }
 

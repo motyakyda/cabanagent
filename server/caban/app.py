@@ -173,7 +173,7 @@ def profile(u):
             'teams': [{'n': t['n'], 'name': t['name']} for t in store.teams(me['n'])],
             'github': s['github']['login'] if s['github'] else None, 'repos': s.get('repos', []),
             'keys': [{'id': k['id'], 'tail': k['value'][-4:], 'models': k['models']} for k in s['keys']],
-            'expires': boxes.expires(s), 'gone': bool(s.get('gone'))}
+            'compact': s.get('compact', gate.USUAL), 'expires': boxes.expires(s), 'gone': bool(s.get('gone'))}
 
 
 def fresh(s, **new):
@@ -853,6 +853,37 @@ async def compact(u, id):
     except Trouble:
         raise stop(409, 'Сжать не получилось: возможно, разговор ещё слишком короткий')
     return {}
+
+
+def autocompact(t):
+    """Разговор перерос порог. Движок сожмёт его между шагами, работу агента это не прерывает."""
+    async def go():
+        try:
+            if boxes.awake(t['n']):
+                await engine.call(t['n'], 'POST', f"/api/conversations/{t['convs'][-1]}/condense", 600)
+        except Trouble as e:
+            print('autocompact', t['id'], e, flush=True)
+        finally:
+            gate.fresh.add(t['id'])
+            gate.squeezing.discard(t['id'])
+    if t['convs']:
+        bg(go())
+    else:
+        gate.squeezing.discard(t['id'])
+
+
+gate.overgrown = autocompact
+
+
+class Limit(BaseModel):
+    limit: int
+
+
+@app.put('/api/compact')
+def set_compact(b: Limit, u=Boss):
+    if b.limit not in gate.LIMITS:
+        raise stop(400, 'Такого порога нет')
+    return fresh(u, compact=b.limit)
 
 
 async def wipe(t):

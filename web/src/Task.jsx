@@ -3,6 +3,7 @@ import { AlertTriangle, Brain, Check, Clock, ChevronRight, Circle, Download, Ell
 import Markdown, { Files } from './Markdown'
 import Worker, { useFolded } from './Worker'
 import Browser from './Browser'
+import Compact from './Compact'
 import { Composer, Count, Diff } from './session'
 import { api, FREE, loadTasks, stateOf, useStream, nameOf } from './api'
 import { setHere } from './prefs'
@@ -201,10 +202,10 @@ export default function Task({ task, onSettings }) {
           <div ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60 }} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
             {items.filter((s) => !asked.includes(s)).map((s) => <Item key={s.id} s={s} active={running} live={s.live && running} onOpen={(t, path) => { setTab(t); setFocus({ path }); setView('work') }} onRetry={s === lastError && status === 'error' ? resume : null} />)}
             {said && !heard && <p className="my-3 bg-raise px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap opacity-60">{said.text}</p>}
-            {busy === 'compact' && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />Сжимаю разговор</p>}
+            {busy === 'compact' && !live.compact && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />Готовлюсь сжать разговор</p>}
             {task.error && status !== 'failed' && <p role="alert" className="my-3 flex items-center gap-2.5 text-[14px]"><AlertTriangle size={15} className="shrink-0 text-del" />{task.error}</p>}
             {queued && <div className="my-3 flex animate-rise flex-wrap items-center gap-x-4 gap-y-2 border border-line px-4 py-3 text-[14px]"><Clock size={15} className="shrink-0 text-brand" /><span>{task.place > 1 ? `Перед тобой в очереди: ${task.place - 1}` : 'Ты следующий'}<span className="block text-[13px] text-faint">Запустится само, вкладку можно закрыть</span></span><button onClick={stop} className="ml-auto text-[13px] text-soft underline underline-offset-4 hover:text-fg">Выйти из очереди</button></div>}
-            {running && !items.some((i) => isStep(i) && i.live) && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />{status === 'waking' ? 'Включаю песочницу, секунд 15' : status === 'setup' ? (task.repo ? 'Скачиваю репозиторий' : 'Готовлю папку') : 'Думает'}</p>}
+            {running && !live.compact && !items.some((i) => isStep(i) && i.live) && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />{status === 'waking' ? 'Включаю песочницу, секунд 15' : status === 'setup' ? (task.repo ? 'Скачиваю репозиторий' : 'Готовлю папку') : 'Думает'}</p>}
             {asked.length > 0 && <Ask items={asked} busy={!!busy} onAnswer={(ok) => act('answer', () => api(`/tasks/${id}/answer`, { ok }))} />}
             {st.plan && <div className="my-3 flex animate-rise flex-wrap items-center gap-3 border border-line p-3"><button onClick={approve} disabled={!!busy} className="h-9 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60">{busy === 'run' ? 'Начинаем' : 'Выполнить план'}</button><span className="text-[13px] text-faint">или напиши ниже, что поменять. Файлы пока не тронуты</span></div>}
             {status === 'paused' && <p className="mt-3 text-[13px] text-faint">Остановлено. <button onClick={resume} className="text-fg underline underline-offset-4">Продолжить</button></p>}
@@ -213,6 +214,7 @@ export default function Task({ task, onSettings }) {
             {status === 'lost' && <p className="mt-3 text-[13px] text-faint">Нет связи с песочницей. Лента обновится сама, когда она ответит.</p>}
           </div>
           <Worker {...moodOf(st, items)} className={`shrink-0 transition-[height] duration-500 md:hidden ${folded ? 'h-11' : 'h-40'}`} />
+          <Compact now={live.compact} />
           {status !== 'failed' && <div className="shrink-0 p-4 pt-0"><Composer plain attach onModel={change} commands={commands} placeholder={st.plan ? 'Что поменять в плане?' : running ? 'Добавь на ходу, агент прочитает' : 'Уточни или попроси доделать'} running={running && !['setup', 'waking'].includes(status)} onStop={stop} onSend={send} /></div>}
         </div>
         <div className={`min-h-0 min-w-0 flex-[1.15] border-line md:flex md:border-l ${view === 'work' ? 'flex' : 'hidden'}`}><Work task={task} items={items} st={st} tab={tab === 'page' && !changes?.page ? 'diff' : tab} setTab={setTab} focus={focus} changes={changes} /></div>

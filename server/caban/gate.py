@@ -3,6 +3,7 @@ import base64
 import hmac
 import json
 import re
+import statistics
 import time
 
 import httpx
@@ -17,6 +18,84 @@ http = httpx.AsyncClient(timeout=httpx.Timeout(600, connect=15), limits=httpx.Li
 PUSH = {}  # id задачи → до какого момента можно отправлять ветку; открывает только кнопка «Создать PR»
 BIG = 64 * 1024 * 1024
 deny = lambda code, text: JSONResponse({'error': {'message': text, 'type': 'caban_gate'}}, code)
+
+
+# Компакт. Все запросы к модели идут через шлюз, поэтому здесь видно и размер разговора, и начало и конец сжатия.
+LIMITS = (0, 32_000, 64_000, 100_000)  # со скольких токенов сжимать, 0 выключает
+USUAL = 64_000
+MARK = 'You are maintaining a context-aware state summary'  # начало инструкции, с которой движок просит пересказ
+active = {}       # id задачи → сжатие, которое идёт сейчас
+ears = {}         # id разговора → очереди открытых лент
+squeezing = set()  # для этих задач сжатие уже заказано
+fresh, least = set(), {}  # только что сжатые; размер сразу после сжатия
+overgrown = None  # что делать, когда разговор вырос; ставит app.py
+
+
+def tell(t, item):
+    for ear in ears.get(t['convs'][-1] if t['convs'] else '', ()):
+        ear.put_nowait(item)
+
+
+def progress(id):
+    a = active.get(id)
+    return {'t': 'compact', 'on': True, 'passed': round(time.time() - a['at'], 1), 'eta': a['eta']} if a and time.time() - a['at'] < 600 else None
+
+
+def guess(size):
+    """Сколько секунд займёт пересказ: по прошлым разам, с поправкой на размер."""
+    past = store.get('compacts', [])
+    if not past:
+        return 20
+    usual, sec = statistics.median(p[0] for p in past), statistics.median(p[1] for p in past)
+    return round(min(180, max(3, sec * (0.6 + 0.4 * min(4, size / max(1, usual))))), 1)
+
+
+def weigh(t, body):
+    """Примерный размер разговора в токенах. Перерос порог из настроек: заказываем сжатие."""
+    id, size = t['id'], len(re.sub(rb'data:image/[^"]+', b'', body)) // 4
+    if id in fresh:
+        fresh.discard(id)
+        least[id] = size
+    limit = t['user'].get('compact', USUAL)
+    # После сжатия ждём, пока разговор заметно подрастёт, иначе сжимали бы на каждом шаге.
+    if limit and overgrown and id not in squeezing and size > max(limit, least.get(id, 0) * 1.25):
+        squeezing.add(id)
+        overgrown(t)
+
+
+async def watch(t, size, send):
+    """Проводит запрос на пересказ и сообщает ленте, когда он начался и закончился."""
+    id, mine = t['id'], {'at': time.time(), 'eta': guess(size)}
+    active[id] = mine
+    tell(t, progress(id))
+
+    def end(ok):
+        if active.get(id) is mine:
+            del active[id]
+            fresh.add(id)
+            tell(t, {'t': 'compact', 'on': False})
+            if ok:
+                store.put('compacts', (store.get('compacts', []) + [[size, round(time.time() - mine['at'], 1)]])[-20:])
+    try:
+        r = await send
+    except BaseException:
+        end(False)
+        raise
+    if not isinstance(r, StreamingResponse):
+        end(False)
+        return r
+    body = r.body_iterator
+
+    async def through():
+        done = False
+        try:
+            async for part in body:
+                yield part
+            done = True
+        finally:
+            end(done and r.status_code == 200)
+    r.body_iterator = through()
+    return r
 
 
 def by_token(token):
@@ -63,7 +142,14 @@ async def llm(path: str, req: Request):
     key = next((k['value'] for k in t['user']['keys'] if model in k['models']), None)
     if not key:
         return deny(401, 'Не задан ключ CabanLabs для этой модели')
-    return await relay('POST', f'{store.MODELS}/v1/{path}', {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json', 'Accept': req.headers.get('accept', '*/*')}, body)
+    first = (data.get('messages') or [{}])[0]
+    text = first.get('content') if isinstance(first, dict) else ''
+    text = text if isinstance(text, str) else ''.join(c.get('text', '') for c in text or [] if isinstance(c, dict))
+    summary = text.startswith(MARK)
+    if not summary:
+        weigh(t, body)
+    send = relay('POST', f'{store.MODELS}/v1/{path}', {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json', 'Accept': req.headers.get('accept', '*/*')}, body)
+    return await (watch(t, len(body), send) if summary else send)
 
 
 def refs(body):
