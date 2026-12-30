@@ -157,7 +157,7 @@ const templates = [
 ]
 let key = 0
 
-export function Composer({ onSend, onStop, running, placeholder, rows = 2, label = 'Отправить', example, onType, fill, focus, plain, attach, commands, below }) {
+export function Composer({ onSend, onStop, running, placeholder, rows = 2, label = 'Отправить', example, onType, fill, focus, plain, attach, commands, below, onModel }) {
   const [v, setV] = useState('')
   const [mode, setMode] = useState(getPrefs().mode)
   const models = useModels()
@@ -229,9 +229,9 @@ export function Composer({ onSend, onStop, running, placeholder, rows = 2, label
           {['Код', 'План'].map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
             className={`px-2 py-1 transition-colors sm:px-2.5 ${mode === m ? 'bg-line text-fg' : 'text-faint hover:text-soft'}`}>{m}</button>)}
         </div>}
-        {!plain && <span className="relative min-w-0">
+        {(!plain || onModel) && <span className="relative min-w-0">
           {free && <Sparks className="-inset-x-5 -top-14 -bottom-4 h-[calc(100%+4.5rem)] w-[calc(100%+2.5rem)]" />}
-          <Select label="Модель" value={model} options={menu(models)} onChange={() => {}} free={{ on: free, set: setFree, off: !/deepseek/i.test(model) }} className={`relative h-8 max-w-full px-2 text-[13px] hover:bg-raise ${free ? 'text-brand' : 'text-soft hover:text-fg'}`} />
+          <Select label="Модель" value={model} options={menu(models)} onChange={() => {}} free={{ on: free, set: onModel ? (v) => onModel(v ? FREE : model) : setFree, off: !/deepseek/i.test(model) }} className={`relative h-8 max-w-full px-2 text-[13px] hover:bg-raise ${free ? 'text-brand' : 'text-soft hover:text-fg'}`} />
         </span>}
         {running && onStop && <button type="button" onClick={onStop} className="flex h-8 items-center gap-2 bg-raise px-3 text-[13px] hover:bg-line"><Square size={11} fill="currentColor" />Стоп</button>}
         <button className="ml-auto flex h-8 items-center gap-1.5 bg-fg px-3 text-[13px] font-medium text-ink transition-colors hover:bg-brand">{label}<ArrowUp size={14} className="max-sm:hidden" /></button>

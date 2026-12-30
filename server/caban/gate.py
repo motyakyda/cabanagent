@@ -54,8 +54,11 @@ async def llm(path: str, req: Request):
         return deny(404, 'Такого адреса здесь нет')
     body = await req.body()
     try:
-        model = json.loads(body).get('model')
-    except (ValueError, AttributeError):
+        # Модель берём из чата, а не из запроса: человек может сменить её посреди разговора.
+        data = json.loads(body)
+        data['model'] = model = t['model']
+        body = json.dumps(data, ensure_ascii=False).encode()
+    except (ValueError, TypeError):
         return deny(400, 'Непонятный запрос')
     key = next((k['value'] for k in t['user']['keys'] if model in k['models']), None)
     if not key:

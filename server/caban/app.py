@@ -838,6 +838,7 @@ async def remove(id: str, u=Task):
 
 class Edit(BaseModel):
     title: str | None = Field(None, max_length=120)
+    model: str | None = Field(None, min_length=1, max_length=200)
     ask: str | None = Field(None, pattern='^(risky|all|never)$')
 
 
@@ -848,6 +849,10 @@ async def edit(id: str, b: Edit, u=Task):
         if not b.title.strip():
             raise stop(400, 'Название не может быть пустым')
         t = store.patch(id, title=b.title.strip())
+    if b.model and b.model != t['model']:  # подействует со следующего запроса к модели, даже если агент уже работает
+        if b.model not in union(u):
+            raise stop(400, 'Ни один из подключённых ключей не даёт этой модели')
+        t = store.patch(id, model=b.model)
     if b.ask and b.ask != t['ask']:
         t = store.patch(id, ask=b.ask, reask=True)
         if boxes.awake(u['n']) and t['state'] == 'ready':

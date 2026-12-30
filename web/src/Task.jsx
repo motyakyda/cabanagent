@@ -4,7 +4,8 @@ import Markdown, { Files } from './Markdown'
 import Worker, { useFolded } from './Worker'
 import Browser from './Browser'
 import { Composer, Count, Diff } from './session'
-import { api, loadTasks, stateOf, useStream, nameOf } from './api'
+import { api, FREE, loadTasks, stateOf, useStream, nameOf } from './api'
+import { setHere } from './prefs'
 
 const verbs = { read: ['Читает', 'Прочитал', FileText], find: ['Ищет', 'Искал', Search], edit: ['Правит', 'Изменил', Pencil], run: ['Запускает', 'Запустил', Terminal], web: ['В браузере', 'Браузер', Globe], tool: ['Работает', 'Сделал', Wrench] }
 const isStep = (i) => !!verbs[i.t]
@@ -149,6 +150,11 @@ export default function Task({ task, onSettings }) {
 
   const act = async (name, f) => { if (busy) return; setBusy(name); setErr(''); try { return await f() } catch (e) { setErr(e.message) } finally { setBusy('') } }
   const send = (t, mode, model, files) => { stick.current = true; return act('say', () => api(`/tasks/${id}/say`, { text: t, files }).then(() => { setSaid({ text: t || 'Файлы отправлены', n: users }); loadTasks().catch(() => {}); return true })) }
+  // Модель чата меняется в любой момент: сервер подставит новую в следующий же запрос.
+  const [chosen, setChosen] = useState(null), model = chosen ?? task.model
+  const change = (m) => { setChosen(m); setErr(''); api(`/tasks/${id}`, { model: m }, 'PATCH').then(loadTasks).catch((e) => setErr(e.message)).finally(() => setChosen(null)) }
+  useEffect(() => { setHere(model === FREE) }, [model])
+  useEffect(() => () => setHere(null), [])
   const compact = () => { stick.current = true; return act('compact', () => api(`/tasks/${id}/compact`, {})) }
   const stop = () => act('stop', () => api(`/tasks/${id}/stop`, {}).then(loadTasks))
   const resume = () => act('resume', () => api(`/tasks/${id}/resume`, {}).then(loadTasks))
@@ -180,7 +186,7 @@ export default function Task({ task, onSettings }) {
     <div className="flex min-h-0 min-w-0 flex-1 animate-rise flex-col">
       <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line px-5 max-md:flex-wrap max-md:py-2.5">
         <div className="min-w-0 flex-1"><h1 className="truncate text-[14px] font-medium">{task.title}</h1>
-          <p className="truncate font-mono text-xs text-faint">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(task.model)}{tokens > 0 && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}</p></div>
+          <p className="truncate font-mono text-xs text-faint">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(model)}{tokens > 0 && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}</p></div>
         <span role="status" className="flex shrink-0 items-center gap-1.5 text-[13px] text-soft"><State st={st} />{st.label}</span>
         {task.pr ? <a href={task.pr} target="_blank" rel="noreferrer noopener" className="flex h-9 shrink-0 items-center gap-2 bg-raise px-3 text-[13px] text-add hover:bg-line"><GitPullRequest size={14} />Pull Request</a> : null}
         {task.repo && !running && !queued && task.phase === 'code' && changes?.files.length > 0 && <button onClick={pr} disabled={!!busy} className="flex h-9 shrink-0 items-center gap-2 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60">{busy === 'pr' ? 'Отправляем' : task.pr ? 'Обновить' : 'Создать PR'}</button>}
@@ -207,7 +213,7 @@ export default function Task({ task, onSettings }) {
             {status === 'lost' && <p className="mt-3 text-[13px] text-faint">Нет связи с песочницей. Лента обновится сама, когда она ответит.</p>}
           </div>
           <Worker {...moodOf(st, items)} className={`shrink-0 transition-[height] duration-500 md:hidden ${folded ? 'h-11' : 'h-40'}`} />
-          {status !== 'failed' && <div className="shrink-0 p-4 pt-0"><Composer plain attach commands={commands} placeholder={st.plan ? 'Что поменять в плане?' : running ? 'Добавь на ходу, агент прочитает' : 'Уточни или попроси доделать'} running={running && !['setup', 'waking'].includes(status)} onStop={stop} onSend={send} /></div>}
+          {status !== 'failed' && <div className="shrink-0 p-4 pt-0"><Composer plain attach onModel={change} commands={commands} placeholder={st.plan ? 'Что поменять в плане?' : running ? 'Добавь на ходу, агент прочитает' : 'Уточни или попроси доделать'} running={running && !['setup', 'waking'].includes(status)} onStop={stop} onSend={send} /></div>}
         </div>
         <div className={`min-h-0 min-w-0 flex-[1.15] border-line md:flex md:border-l ${view === 'work' ? 'flex' : 'hidden'}`}><Work task={task} items={items} st={st} tab={tab === 'page' && !changes?.page ? 'diff' : tab} setTab={setTab} focus={focus} changes={changes} /></div>
       </div>

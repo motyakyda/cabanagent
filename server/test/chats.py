@@ -39,6 +39,16 @@ ok('кривая настройка', a.patch(u, json={'ask': 'x'}).status_code 
 r = a.patch(u, json={'ask': 'all'}); t = store.task('aaaaaaaaaa'); ok('спит: запомнили и не будим', r.status_code == 200 and t['ask'] == 'all' and t['reask'] and not sent, sent)
 live['on'] = True; a.patch(u, json={'ask': 'never'}); ok('не спит: применили сразу', sent[-1][1].endswith('/confirmation_policy') and not store.task('aaaaaaaaaa')['reask'], sent)
 ok('настройка в списке', {x['id']: x['ask'] for x in a.get('/api/tasks').json()}['aaaaaaaaaa'] == 'never')
+from caban import gate
+got = []
+async def relay(m, url, h, body, params=None):
+    import json; got.append((h['Authorization'], json.loads(body))); return gate.Response('{}')
+gate.relay = relay
+store.set_user(1, keys=[{'id': 'k1', 'value': 'one', 'models': ['m']}, {'id': 'k2', 'value': 'two', 'models': ['m2']}])
+ok('смена модели', a.patch(u, json={'model': 'm2'}).status_code == 200 and store.task('aaaaaaaaaa')['model'] == 'm2')
+ok('чужая модель нельзя', a.patch(u, json={'model': 'zzz'}).status_code == 400 and b.patch(u, json={'model': 'm'}).status_code == 404 and store.task('aaaaaaaaaa')['model'] == 'm2')
+r = TestClient(gate.app).post('/llm/v1/chat/completions', headers={'Authorization': 'Bearer ' + gate.token_for('aaaaaaaaaa')}, json={'model': 'm', 'messages': [{'role': 'user', 'content': 'привет'}]})
+ok('шлюз шлёт в новую модель с её ключом', r.status_code == 200 and got[-1][0] == 'Bearer two' and got[-1][1] == {'model': 'm2', 'messages': [{'role': 'user', 'content': 'привет'}]}, (r.text, got))
 ok('удаление', a.delete(u).status_code == 200 and not store.task('aaaaaaaaaa'))
 async def broken(*a, **k): raise engine.Trouble('нет мест')
 engine.call = broken

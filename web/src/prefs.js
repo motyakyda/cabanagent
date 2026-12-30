@@ -35,10 +35,11 @@ export function setPrefs(next) {
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, getPrefs)
 
 // Режим Aliberated живёт до перезагрузки. В нём зверь переодевается в хакера, если это не выключено в настройках.
-let free = false, since = 0
+let free = false, since = 0, here = null // here: режим открытого чата, он важнее общего
+export const setHere = (v) => { if (v === here) return; if ((v ?? free) !== (here ?? free)) since = performance.now(); here = v; subs.forEach((f) => f()) }
 export const setFree = (v) => { free = v; since = performance.now(); subs.forEach((f) => f()) }
-export const useFree = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => free)
-export const isHacker = () => free && prefs.hacker
+export const useFree = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => here ?? free)
+export const isHacker = () => (here ?? free) && prefs.hacker
 export const useHacker = () => { usePrefs(); return useFree() && prefs.hacker }
 // Насколько костюм уже надет: 0 только начал, 1 готово.
 export const dressed = () => Math.min(1, (performance.now() - since) / 550)
