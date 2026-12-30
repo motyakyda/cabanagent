@@ -25,6 +25,8 @@ jobs = set()
 LIMIT = 2    # задач одновременно у одного человека
 TOTAL = 3    # и у всех вместе: на ноде одно ядро, и оно нужно ещё и API
 PEOPLE = 30  # мест на диске ноды
+RULES = '2026-12-30'  # версия правил. Меняется вместе с текстом в web/src/Rules.jsx, и тогда согласие спрашивается заново
+FREE = 'deepseek-v4.1-flash-aliberated'
 stop = lambda code, text: HTTPException(code, text)
 
 
@@ -117,6 +119,7 @@ class Join(BaseModel):
     mail: str = Field(max_length=200, pattern=r'^\S+@\S+\.\S+$')
     password: str = Field(min_length=8, max_length=200)
     code: str = Field('', max_length=100)
+    agree: str = Field('', max_length=20)
 
 
 class Enter(BaseModel):
@@ -138,6 +141,23 @@ def attempt(req, ok, text):
         raise stop(403, text)
 
 
+def agreed(n, what='rules'):
+    return any(a['what'] == what and a['version'] == RULES for a in store.user(n).get('agreed', []))
+
+
+def accept(n, what):
+    """Записывает, кто, когда и с какой версией правил согласился. Старые записи остаются."""
+    if not agreed(n, what):
+        store.set_user(n, agreed=store.user(n).get('agreed', []) + [{'what': what, 'version': RULES, 'at': int(time.time())}])
+
+
+def ruled(u, model=''):
+    if not agreed(u['me']):
+        raise stop(403, 'Сначала прими правила. Обнови страницу, и появится окно.')
+    if model == FREE and not agreed(u['me'], 'aliberated'):
+        raise stop(403, 'Сначала включи Aliberated переключателем и прими правила режима')
+
+
 def welcome(u):
     r = JSONResponse(profile(u))
     r.set_cookie('caban', store.session_new(u['n']), max_age=4 * store.WEEK, httponly=True, secure=store.SECURE, samesite='lax', path='/')
@@ -148,7 +168,7 @@ def profile(u):
     """Человек и пространство, в котором он сейчас. Принимает и то и другое."""
     s = u if 'who' in u else reach(u, u['n'])
     me = store.user(s['me'])
-    return {'name': me['name'], 'mail': me['mail'], 'admin': me['admin'],
+    return {'name': me['name'], 'mail': me['mail'], 'admin': me['admin'], 'agreed': {k: agreed(me['n'], k) for k in ('rules', 'aliberated')},
             'space': s['n'], 'team': s['name'] if s.get('team') else None, 'boss': s['boss'],
             'teams': [{'n': t['n'], 'name': t['name']} for t in store.teams(me['n'])],
             'github': s['github']['login'] if s['github'] else None, 'repos': s.get('repos', []),
@@ -176,6 +196,8 @@ def hello():
 @app.post('/api/join')
 async def join(b: Join, req: Request):
     """Первый входит без кода и становится хозяином. Дальше нужен чей-нибудь одноразовый код."""
+    if b.agree != RULES:
+        raise stop(400, 'Нужно согласие с правилами. Если галочка стоит, обнови страницу.')
     first = not store.users()
     host = None if first else store.inviter(b.code)
     if not first:
@@ -185,9 +207,23 @@ async def join(b: Join, req: Request):
     if len(store.spaces()) >= PEOPLE:
         raise stop(409, 'Мест больше нет')
     u = store.add_user(b.mail, name=b.name.strip(), hash=store.hashed(b.password), admin=first)
+    accept(u['n'], 'rules')
     if host:
         store.spend(host['n'], b.code, u['name'])
-    return welcome(u)
+    return welcome(store.user(u['n']))
+
+
+class Consent(BaseModel):
+    what: str = Field(pattern='^(rules|aliberated)$')
+    version: str = Field(max_length=20)
+
+
+@app.post('/api/agree')
+def agree(b: Consent, u=Space):
+    if b.version != RULES:
+        raise stop(409, 'Правила обновились. Обнови страницу и прочитай новые.')
+    accept(u['me'], b.what)
+    return profile(reach(store.user(u['me']), u['n']))
 
 
 @app.post('/api/login')
@@ -714,6 +750,7 @@ async def list_tasks(u=Space):
 
 @app.post('/api/tasks')
 async def new_task(b: New, u=Space):
+    ruled(u, b.model)
     if not u['keys']:
         raise stop(400, 'Сначала добавь ключ CabanLabs в настройках')
     if b.model not in union(u):
@@ -746,6 +783,7 @@ def idle(u, id):
 
 @app.post('/api/tasks/{id}/say')
 async def say(id: str, b: Text, u=Task):
+    ruled(u)
     t, box = idle(u, id), boxes.awake(u['n'])
     text = b.text.strip()
     if not text and not b.files:
@@ -761,6 +799,7 @@ async def say(id: str, b: Text, u=Task):
 
 @app.post('/api/tasks/{id}/run')
 async def run_plan(id: str, u=Task):
+    ruled(u)
     if idle(u, id)['phase'] != 'plan':
         raise stop(409, 'У этой задачи нет плана на одобрении')
     enqueue(id, 'run', who=u['who'])
@@ -789,6 +828,7 @@ async def control(id: str, act: str, u=Task):
     if act not in ('stop', 'resume'):
         raise stop(404, 'Нет такого действия')
     if act == 'resume':
+        ruled(u)
         idle(u, id)
         enqueue(id, 'resume')
         return {}
@@ -850,6 +890,7 @@ async def edit(id: str, b: Edit, u=Task):
             raise stop(400, 'Название не может быть пустым')
         t = store.patch(id, title=b.title.strip())
     if b.model and b.model != t['model']:  # подействует со следующего запроса к модели, даже если агент уже работает
+        ruled(u, b.model)
         if b.model not in union(u):
             raise stop(400, 'Ни один из подключённых ключей не даёт этой модели')
         t = store.patch(id, model=b.model)

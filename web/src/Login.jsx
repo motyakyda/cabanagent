@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { blend, setPrefs, tone, usePrefs } from './prefs'
 import { api, enter } from './api'
+import { Agree, VERSION } from './Rules'
 import { dots, mix, poses, scene } from './Worker'
 
 // Что говорит хозяин двери в каждом состоянии; реплики сменяют друг друга.
@@ -117,7 +118,7 @@ export default function Login({ join, code }) {
   const [state, setState] = useState('knock')
   const [v, setV] = useState({ name: '', mail: '', pass: '', code: code || '' })
   const [free, setFree] = useState(null)
-  const [see, setSee] = useState(false)
+  const [see, setSee] = useState(false), [agree, setAgree] = useState(false)
   const [err, setErr] = useState({})
   const live = useRef({ born: performance.now(), lx: 0, ly: 0, chars: 0 })
   const L = live.current
@@ -140,11 +141,12 @@ export default function Login({ join, code }) {
     if (!/^\S+@\S+\.\S+$/.test(v.mail)) n.mail = 'Нужен адрес вида name@mail.com'
     if (v.pass.length < 8) n.pass = 'Минимум 8 символов'
     if (join && !free && !v.code.trim()) n.code = 'Без него не пущу'
+    if (join && !agree) n.agree = 'Без согласия с правилами аккаунт не создать'
     setErr(n); L.born = Math.min(L.born, performance.now() - 3500)
     if (Object.keys(n).length) { setState('error'); return }
     setBusy(true)
     let me
-    try { me = await api(join ? '/join' : '/login', { mail: v.mail.trim(), password: v.pass, ...(join && { name: v.name.trim(), code: v.code.trim() }) }) } catch (x) { setErr({ all: x.message }); setState('error'); return } finally { setBusy(false) }
+    try { me = await api(join ? '/join' : '/login', { mail: v.mail.trim(), password: v.pass, ...(join && { name: v.name.trim(), code: v.code.trim(), agree: VERSION }) }) } catch (x) { setErr({ all: x.message }); setState('error'); return } finally { setBusy(false) }
     document.activeElement?.blur(); setState('ok')
     if (join) setPrefs({ name: v.name.trim() })
     enter(me)
@@ -173,6 +175,7 @@ export default function Login({ join, code }) {
             <button type="button" aria-label={see ? 'Скрыть пароль' : 'Показать пароль'} onMouseDown={(e) => e.preventDefault()} onClick={() => { setSee(!see); setState(see ? 'pass' : 'peek') }} className="absolute inset-y-0 right-0 grid w-12 place-items-center text-faint hover:text-fg">{see ? <EyeOff size={17} /> : <Eye size={17} />}</button>
           </Field>
           {join && free === false && <Field label="Код приглашения" autoComplete="off" spellCheck={false} error={err.code} {...bind('code')} />}
+          {join && <Agree on={agree} set={(x) => { setAgree(x); setErr({ ...err, agree: '', all: '' }) }} error={err.agree} />}
           {err.all && <p role="alert" className="text-[14px] text-del">{err.all}</p>}
           <button className="group flex h-12 items-center justify-center gap-2 bg-brand font-medium text-ink transition-colors hover:bg-fg">{state === 'ok' ? 'Открываем' : busy ? 'Проверяем' : join ? 'Создать аккаунт' : 'Войти'}<ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></button>
         </form>

@@ -20,13 +20,13 @@ async def fast(s): await real(0.01)
 boxes.wake = wake; engine.sh = sh; A.github = gh; A.asyncio.sleep = fast
 def ok(n, c, x=''): print('ok  ' if c else 'FAIL', n, '' if c else x)
 a = TestClient(A.app, headers={'X-Caban': '1'})
-a.post('/api/join', json={'name': 'a', 'mail': 'a@x.ru', 'password': 'test-pass-1'})
+a.post('/api/join', json={'name': 'a', 'mail': 'a@x.ru', 'agree': '2026-12-30', 'password': 'test-pass-1'})
 ok('репо без входа нельзя', a.post('/api/repos/mine', json={'repo': 'o/r'}).status_code == 400)
 ok('токен руками не принимаем', a.put('/api/github', json={'value': 'ghp_x'}).status_code == 400)
 # фоновому ожиданию нужен живущий цикл событий
 boot, A.app.router.on_startup = A.app.router.on_startup[:], []
 with TestClient(A.app, headers={'X-Caban': '1'}) as a:
-    a.post('/api/login', json={'mail': 'a@x.ru', 'password': 'test-pass-1'})
+    a.post('/api/login', json={'mail': 'a@x.ru', 'agree': '2026-12-30', 'password': 'test-pass-1'})
     r = a.post('/api/github/login', json={}); ok('выдали код', r.json().get('code') == 'AB12-CD34', r.text)
     ok('ждём', a.get('/api/github/login').json()['state'] == 'waiting')
     state['token'] = 'gho_test'; time.sleep(0.5)

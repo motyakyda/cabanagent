@@ -10,7 +10,7 @@ def man():
     ip += 1
     return TestClient(app, headers={'X-Caban': '1', 'X-Real-IP': f'10.0.0.{ip}'})
 def ok(n, c, x=''): print('ok  ' if c else 'FAIL', n, '' if c else x)
-def join(c, name, code=None): return c.post('/api/join', json={'name': name, 'mail': f'{name}@example.com', 'password': 'test-pass-1', **({'code': code} if code is not None else {})})
+def join(c, name, code=None): return c.post('/api/join', json={'name': name, 'mail': f'{name}@example.com', 'agree': '2026-12-30', 'password': 'test-pass-1', **({'code': code} if code is not None else {})})
 a, b, c, d, e = (man() for _ in range(5))
 ok('пусто', a.get('/api/hello').json() == {'first': True}); r = join(a, 'a'); ok('первый без кода и хозяин', r.status_code == 200 and r.json()['admin'], r.text)
 ok('дальше не первый', a.get('/api/hello').json() == {'first': False})

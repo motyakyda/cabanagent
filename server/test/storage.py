@@ -51,9 +51,9 @@ def wait(a):
         if j['state'] != 'running': return j
         time.sleep(0.05)
 with TestClient(A.app, headers={'X-Caban': '1'}) as a:
-    a.post('/api/join', json={'name': 'a', 'mail': 'a@x.ru', 'password': 'test-pass-1'}); make(); store.set_user(1, repos=['o/r'])
+    a.post('/api/join', json={'name': 'a', 'mail': 'a@x.ru', 'agree': '2026-12-30', 'password': 'test-pass-1'}); make(); store.set_user(1, repos=['o/r'])
     b = TestClient(A.app, headers={'X-Caban': '1'})
-    b.post('/api/join', json={'name': 'b', 'mail': 'b@x.ru', 'password': 'test-pass-1', 'code': a.get('/api/codes').json()[0]['code']})
+    b.post('/api/join', json={'name': 'b', 'mail': 'b@x.ru', 'agree': '2026-12-30', 'password': 'test-pass-1', 'code': a.get('/api/codes').json()[0]['code']})
     r = a.get('/api/storage').json(); ok('список и размеры', [(i['key'], i['size']) for i in r['items']] == [('cache', 300), ('repo:o/r', 7000), ('chat:aaaaaaaaaa', 5000)] and r['used'] == 12400, r)
     ok('чужое не стереть', b.post('/api/storage/clean', json={'keys': ['chat:aaaaaaaaaa']}).status_code == 404)
     ok('выдуманное не стереть', a.post('/api/storage/clean', json={'keys': ['repo:../..']}).status_code == 404)

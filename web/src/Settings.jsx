@@ -233,7 +233,7 @@ export default function Settings() {
           <nav aria-label="Разделы настроек" className="flex shrink-0 flex-wrap gap-1 lg:sticky lg:top-8 lg:w-48 lg:flex-col lg:flex-nowrap lg:self-start">
             {mine.map(([id, t]) => <button key={id} aria-current={tab === id} onClick={() => setTab(id)} className={`h-10 shrink-0 px-3 text-left text-[15px] transition-colors ${tab === id ? 'bg-raise font-medium' : 'text-soft hover:bg-panel hover:text-fg'}`}>{t}</button>)}
           </nav>
-          <main key={tab} className="animate-rise min-w-0 flex-1 [--edge:var(--color-line)] [--mark:var(--color-brand)]">{mine.some(([id]) => id === tab) ? <Body /> : null}<p className="text-[13px] text-faint">Работает на движке <a href="https://github.com/OpenHands/software-agent-sdk" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4 hover:text-fg">OpenHands</a>, лицензия MIT.</p></main>
+          <main key={tab} className="animate-rise min-w-0 flex-1 [--edge:var(--color-line)] [--mark:var(--color-brand)]">{mine.some(([id]) => id === tab) ? <Body /> : null}<p className="text-[13px] text-faint"><a href="#/rules" className="underline underline-offset-4 hover:text-fg">Правила сервиса</a>. Работает на движке <a href="https://github.com/OpenHands/software-agent-sdk" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4 hover:text-fg">OpenHands</a>, лицензия MIT.</p></main>
         </div>
       </div>
     </div>

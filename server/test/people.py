@@ -2,9 +2,9 @@
 import subprocess, sys, time, httpx
 exec(open('/opt/caban-agent/test/flow.py').read().split("ok('без входа 401'")[0].split('"""', 2)[2])
 A, B = c, httpx.Client(base_url='http://127.0.0.1:8770', headers={'X-Caban': '1'}, timeout=60)
-ok('хозяин вошёл', A.post('/api/login', json={'mail': 'test@example.com', 'password': 'test-pass-456'}).status_code == 200)
+ok('хозяин вошёл', A.post('/api/login', json={'mail': 'test@example.com', 'agree': '2026-12-30', 'password': 'test-pass-456'}).status_code == 200)
 inv = A.get('/api/codes').json()[0]['code']
-F = {'name': 'Друг', 'mail': 'friend@example.com', 'password': 'friend-pass-1'}
+F = {'name': 'Друг', 'mail': 'friend@example.com', 'agree': '2026-12-30', 'password': 'friend-pass-1'}
 ok('без приглашения нельзя', B.post('/api/join', json={**F, 'code': 'nope'}).status_code == 403)
 r = B.post('/api/join', json={**F, 'code': inv}); ok('друг вошёл по приглашению', r.status_code == 200 and not r.json()['admin'] and r.json()['keys'] == [], r.text)
 ok('код одноразовый', B.post('/api/join', json={**F, 'mail': 'z@example.com', 'code': inv}).status_code == 403)

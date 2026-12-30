@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useMe } from './api'
+import { accept, Agree } from './Rules'
 import { blend, tone } from './prefs'
 
 // Искры: квадратики того же шага, что и рисунок зверя. trail тянется хвостом влево от ползунка, иначе искры поднимаются от подписи.
@@ -61,8 +63,16 @@ const shield = ['######.######', '#ooooo#ooooo#', '#ooooooooooo#', '#oooo...oooo
 
 // Предупреждение перед включением: отдельное окно, чтобы его нельзя было проскочить.
 export function Warning({ onYes, onNo }) {
-  const box = useRef(null)
+  const box = useRef(null), known = useMe()?.agreed.aliberated
+  const [on, setOn] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   useEffect(() => { box.current.showModal() }, [])
+  // Согласие с режимом спрашиваем один раз на каждую версию правил.
+  const yes = async () => {
+    if (known) return onYes()
+    if (!on) return setErr('Сначала поставь галочку')
+    setBusy(true)
+    try { await accept('aliberated'); onYes() } catch (e) { setErr(e.message); setBusy(false) }
+  }
   return (
     <dialog ref={box} onCancel={(e) => { e.preventDefault(); onNo() }} onClick={(e) => e.target === box.current && onNo()} onKeyDown={(e) => e.stopPropagation()} aria-labelledby="free-title"
       className="animate-arrive m-auto w-[min(420px,calc(100vw-24px))] border border-line bg-panel p-0 text-fg backdrop:bg-ink/85">
@@ -75,9 +85,10 @@ export function Warning({ onYes, onNo }) {
       <div className="p-6">
         <h2 id="free-title" className="font-mono text-[1.45rem] leading-tight text-balance">Только для легальной кибербезопасности</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-soft">Проверяй свои системы или те, на которые есть разрешение владельца. За то, что сделано в этом режиме, отвечаешь ты.</p>
+        {!known && <div className="mt-5"><Agree on={on} set={(v) => { setOn(v); setErr('') }} error={err} /></div>}
         <div className="mt-6 grid grid-cols-2 gap-2 text-[14px]">
           <button type="button" onClick={onNo} className="h-11 border border-line hover:bg-raise">Отмена</button>
-          <button type="button" onClick={onYes} className="h-11 bg-brand font-medium text-ink transition-colors hover:bg-fg">Включить</button>
+          <button type="button" disabled={busy} onClick={yes} className={`h-11 bg-brand font-medium text-ink transition-colors hover:bg-fg ${known || on ? '' : 'opacity-50'}`}>Включить</button>
         </div>
       </div>
     </dialog>

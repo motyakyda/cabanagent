@@ -19,8 +19,8 @@ engine.call = fake; boxes.awake = lambda n: Box if live['on'] else None; boxes.w
 def ok(n, c, x=''): print('ok  ' if c else 'FAIL', n, '' if c else x)
 H = {'X-Caban': '1'}
 a, b = TestClient(app, headers=H), TestClient(app, headers=H)
-a.post('/api/join', json={'name': 'a', 'mail': 'a@x.ru', 'password': 'test-pass-1'})
-b.post('/api/join', json={'name': 'b', 'mail': 'b@x.ru', 'password': 'test-pass-1', 'code': a.get('/api/codes').json()[0]['code']})
+a.post('/api/join', json={'name': 'a', 'mail': 'a@x.ru', 'agree': '2026-12-30', 'password': 'test-pass-1'})
+b.post('/api/join', json={'name': 'b', 'mail': 'b@x.ru', 'agree': '2026-12-30', 'password': 'test-pass-1', 'code': a.get('/api/codes').json()[0]['code']})
 def make(i):
     store.save({'id': i, 'n': 1, 'created': 1, 'title': 'старое', 'prompt': 'p', 'model': 'm', 'repo': '', 'branch': '', 'phase': 'code', 'ask': 'risky', 'wishes': '',
                 'state': 'ready', 'job': None, 'convs': ['c' + i], 'base': None, 'pr': None, 'error': None, 'by': None, 'authors': ['a']})

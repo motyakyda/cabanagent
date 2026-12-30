@@ -9,6 +9,7 @@ import Settings from './Settings'
 import ChatDialog from './ChatDialog'
 import NewTask from './NewTask'
 import Scene from './Scene'
+import Rules, { Consent } from './Rules'
 import Task, { State } from './Task'
 import { api, enter, go, hello, setMe, stateOf, useMe, usePoll, useTasks } from './api'
 import { sessions } from './demo'
@@ -56,7 +57,7 @@ function Gate({ children }) {
   const me = useMe()
   useEffect(() => { if (me === null) location.hash = '#/login' }, [me])
   if (me === false) return <Middle><p>Сервер не отвечает.</p><button onClick={() => { setMe(undefined); hello() }} className="mt-4 h-10 bg-brand px-4 font-medium text-ink hover:bg-fg">Попробовать ещё раз</button></Middle>
-  return me ? children : null
+  return me ? <>{children}{!me.agreed.rules && <Consent key={me.mail} />}</> : null
 }
 const Middle = ({ children }) => <div className="grid min-h-0 flex-1 place-items-center p-8 text-center text-[15px] text-soft max-lg:min-h-[50dvh]"><div>{children}</div></div>
 
@@ -156,6 +157,7 @@ function App() {
   }, [])
   const door = route.match(/^#\/(login|join)(?:\/(\w+))?$/)
   if (door) return <Login join={door[1] === 'join'} code={door[2]} />
+  if (route === '#/rules') return <Rules />
   if (route === '#/settings') return <Settings />
   const crew = route.match(/^#\/team\/(\w+)$/)
   if (crew) return <JoinTeam key={crew[1]} code={crew[1]} />

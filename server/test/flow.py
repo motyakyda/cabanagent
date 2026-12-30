@@ -20,8 +20,8 @@ def feed(id, s=2):
             if time.time() > end or (line.startswith('data') and 'status' in out and s < 3): break
     return out
 ok('без входа 401', c.get('/api/tasks').status_code == 401)
-ok('чужой сайт 403', httpx.post('http://127.0.0.1:8770/api/login', json={'mail': 'a', 'password': 'b'}).status_code == 403)
-J = {'name': 'Тест', 'mail': 'test@example.com', 'password': 'test-pass-123'}
+ok('чужой сайт 403', httpx.post('http://127.0.0.1:8770/api/login', json={'mail': 'a', 'agree': '2026-12-30', 'password': 'b'}).status_code == 403)
+J = {'name': 'Тест', 'mail': 'test@example.com', 'agree': '2026-12-30', 'password': 'test-pass-123'}
 r = c.post('/api/join', json=J); ok('первый без кода', r.status_code == 200, r.text)
 ok('второму нужен код', c.post('/api/join', json=J).status_code == 403)
 ok('без ключа нельзя', c.post('/api/tasks', json={'text': 'x', 'model': 'm'}).status_code == 400)
