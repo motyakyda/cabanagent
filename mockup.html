@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caban Agent — макет</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0c0c;--panel:#161616;--line:#262626;--text:#fafafa;--mut:#8f8f8f;--dim:#5e5e5e;--acc:#ff8a5c;
+--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--sans:Inter,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.6 var(--sans)}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.logo{position:fixed;left:24px;top:22px;display:flex;gap:10px;align-items:center;font:600 15px var(--mono)}
+nav{position:fixed;left:22px;top:80px;font:14px/2.2 var(--mono)}
+nav button{display:block;color:var(--mut)}
+nav button span{color:var(--dim);margin-right:12px}
+nav button:hover,nav button.on{color:var(--text)}
+nav button.on span{color:var(--acc)}
+main{margin-left:222px;max-width:804px;padding:68px 16px 80px 0}
+h1{font:400 44px/1.2 var(--mono);letter-spacing:-.5px}
+h3{font:600 16px var(--mono)}
+.lead{color:var(--mut);font-size:18px;margin:26px 0 40px}
+.prompt{background:var(--panel);border-left:2px solid var(--acc);padding:18px 20px;font-family:var(--mono)}
+.prompt textarea{width:100%;background:none;border:0;outline:0;resize:none;color:var(--text);font:15px/1.6 var(--mono);height:52px}
+.prompt .row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mut)}
+.prompt .row b{color:var(--acc);font-weight:400}
+.btn{background:var(--text);color:#0c0c0c;font:500 14px var(--sans);padding:6px 18px}
+.hint{font:13px var(--mono);color:var(--dim);margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:56px}
+.shot{aspect-ratio:4/4.2;background:var(--panel);display:flex;flex-direction:column;justify-content:center;padding:22px;font:12px/2 var(--mono);color:var(--mut)}
+.cards h3{margin:22px 0 4px}
+.cards p{color:var(--mut);font-size:14px}
+.g{color:#7fd88f}.r{color:#f0767f}.a{color:var(--acc)}.w{color:var(--text)}
+section{border-top:1px solid var(--line);margin-top:64px;padding-top:40px}
+.step{display:grid;grid-template-columns:48px 1fr;margin-top:26px}
+.step i{font:normal 13px var(--mono);color:var(--dim);padding-top:3px}
+.step p,.grid p{color:var(--mut);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:30px 20px;margin-top:28px}
+/* экран задачи */
+#task{display:none}
+#task.on{display:block}
+#home.off{display:none}
+body.work main{max-width:none;padding:24px 24px 24px 0}
+.head{display:flex;justify-content:space-between;font:13px var(--mono);color:var(--mut);border-bottom:1px solid var(--line);padding-bottom:14px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;height:calc(100vh - 100px)}
+.col{display:flex;flex-direction:column;gap:14px;overflow:auto;min-width:0}
+.msg{font-size:14px}
+.user{background:var(--panel);border-left:2px solid var(--acc);padding:12px 16px}
+.act{font:13px/1.9 var(--mono);color:var(--mut)}
+.box{background:var(--panel);font:12.5px/1.9 var(--mono);color:var(--mut);white-space:pre-wrap;padding:14px 16px}
+.tabs{font:13px var(--mono);color:var(--dim);display:flex;gap:18px}
+.tabs b{color:var(--text);font-weight:400;border-bottom:1px solid var(--acc)}
+.col .prompt{margin-top:auto}
+@media(max-width:800px){nav{display:none}main{margin:0;padding:70px 18px}.cards,.grid,.split{grid-template-columns:1fr}.split{height:auto}h1{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="logo">
+<svg width="22" height="22" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ff8a5c" d="M1 0h2v2h5V0h2v3h1v7H9v1H2v-1H0V3h1z"/><path fill="#0c0c0c" d="M2 4h2v1H2zM7 4h2v1H7zM3 6h5v3H3z"/><path fill="#ff8a5c" d="M4 7h1v1H4zM6 7h1v1H6z"/></svg>
+caban agent
+</div>
+<nav>
+<button class="on" data-v="home"><span>[1]</span>Главная</button>
+<button data-v="task"><span>[2]</span>Задача</button>
+</nav>
+<main>
+<div id="home">
+<h1>Агент, который пишет<br>код вместо тебя</h1>
+<p class="lead">Опиши задачу. Агент сам откроет репозиторий, напишет код, запустит тесты в своей песочнице и покажет, что изменил.</p>
+<div class="prompt">
+<textarea placeholder="Что сделать? Например: почини падающий тест в api/auth.py"></textarea>
+<div class="row"><span><b>Build</b> · выбор модели</span><button class="btn" data-v="task">Запустить →</button></div>
+</div>
+<div class="hint">макет · кнопки «Запустить» и [2] открывают пример задачи</div>
+
+<div class="cards">
+<div><div class="shot"><div class="w">$ git clone repo</div><div>читаю 42 файла…</div><div class="g">✓ разобрался в проекте</div></div><h3>Понимает проект</h3><p>Читает код и находит нужные места сам.</p></div>
+<div><div class="shot"><div><span class="r">- if token == None:</span></div><div><span class="g">+ if not token:</span></div><div><span class="g">+     raise Unauthorized()</span></div></div><h3>Показывает правки</h3><p>Каждое изменение видно построчно до принятия.</p></div>
+<div><div class="shot"><div class="w">$ pytest -q</div><div class="r">1 failed, 12 passed</div><div>исправляю…</div><div class="g">13 passed</div></div><h3>Проверяет себя</h3><p>Запускает тесты и чинит то, что упало.</p></div>
+</div>
+
+<section>
+<h3>Как это работает</h3>
+<div class="step"><i>01</i><div><h3>Дай репозиторий</h3><p>Ссылка на GitHub или архив с проектом.</p></div></div>
+<div class="step"><i>02</i><div><h3>Опиши задачу</h3><p>Обычными словами, по-русски.</p></div></div>
+<div class="step"><i>03</i><div><h3>Забери результат</h3><p>Посмотри diff и скачай патч или открой pull request.</p></div></div>
+</section>
+
+<section>
+<h3>Что внутри</h3>
+<div class="grid">
+<div><h3>Песочница</h3><p>Команды выполняются в отдельном контейнере.</p></div>
+<div><h3>Терминал</h3><p>Видно всё, что запускает агент.</p></div>
+<div><h3>Стоп в любой момент</h3><p>Задачу можно прервать и поправить курс.</p></div>
+</div>
+</section>
+</div>
+
+<div id="task">
+<div class="head"><span>demo-project / почини падающий тест</span><span><span class="g">●</span> работает · 2:14</span></div>
+<div class="split">
+<div class="col">
+<div class="msg user">Почини падающий тест в api/auth.py</div>
+<div class="act">→ читаю api/auth.py<br>→ читаю tests/test_auth.py<br>→ запускаю pytest -q</div>
+<div class="msg">Тест падает, потому что пустая строка проходит проверку токена. Заменю сравнение с None на проверку на пустоту.</div>
+<div class="act">✎ api/auth.py <span class="g">+2</span> <span class="r">−1</span><br>→ запускаю pytest -q</div>
+<div class="msg">Готово: все 13 тестов проходят.</div>
+<div class="prompt"><textarea placeholder="Напиши, что поправить"></textarea><div class="row"><span><b>Build</b> · выбор модели</span><span>esc — остановить</span></div></div>
+</div>
+<div class="col">
+<div class="tabs"><b>изменения</b><span>терминал</span><span>файлы</span></div>
+<div class="box">api/auth.py
+  def require_user(token):
+<span class="r">-     if token == None:</span>
+<span class="g">+     if not token:</span>
+<span class="g">+         log.warning("empty token")</span>
+          raise Unauthorized()
+      return load_user(token)</div>
+<div class="box"><span class="w">$ pytest -q</span>
+.............
+<span class="g">13 passed</span> in 0.84s</div>
+</div>
+</div>
+</div>
+</main>
+<script>
+function show(v){
+  home.classList.toggle('off',v!=='home');
+  task.classList.toggle('on',v==='task');
+  document.body.classList.toggle('work',v==='task');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  scrollTo(0,0);
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+</script>
+</body>
+</html>

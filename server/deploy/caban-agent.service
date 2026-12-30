@@ -1,0 +1,26 @@
+[Unit]
+Description=Caban Agent: сайт и шлюз
+After=network-online.target caban-net.service
+Wants=caban-net.service
+[Service]
+User=caban-agent
+WorkingDirectory=/opt/caban-agent
+EnvironmentFile=/etc/caban-agent/agent.env
+ExecStart=/opt/caban-agent/venv/bin/python -m caban
+Restart=always
+RestartSec=3
+StateDirectory=caban-agent
+StateDirectoryMode=0700
+UMask=0077
+MemoryMax=400M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+[Install]
+WantedBy=multi-user.target

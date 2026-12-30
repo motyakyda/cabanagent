@@ -1,0 +1,6 @@
+[Unit]
+Description=Caban Agent: все песочницы вместе уступают API
+[Slice]
+CPUWeight=20
+IOWeight=20
+MemoryMax=3700M

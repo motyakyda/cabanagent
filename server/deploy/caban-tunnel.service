@@ -1,0 +1,11 @@
+# Ставится на сервер 1. Отдельный туннель: рабочий cl-tunnel не трогаем.
+[Unit]
+Description=Tunnel to Caban Agent on node 2
+After=network-online.target
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/usr/bin/ssh -N -i /root/.ssh/AGENT_KEY -p SSH_PORT -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -L 127.0.0.1:18770:127.0.0.1:8770 root@AGENT_HOST
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

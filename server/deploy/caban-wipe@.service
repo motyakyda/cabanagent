@@ -1,0 +1,5 @@
+[Unit]
+Description=Caban Agent: удалить песочницу %i
+[Service]
+Type=oneshot
+ExecStart=/opt/caban-agent/deploy/box.py wipe %i

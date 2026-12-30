@@ -1,0 +1,15 @@
+# Песочница Caban Agent: движок OpenHands (MIT) и инструменты разработчика. Секретов внутри нет.
+FROM docker.io/library/node:24-trixie-slim AS node
+FROM docker.io/library/python:3.13-slim-trixie
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+ && apt-get update && apt-get install -y --no-install-recommends git tmux ripgrep curl jq zip unzip procps build-essential ca-certificates tini && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/engine && /opt/engine/bin/pip install --no-cache-dir openhands-agent-server==1.73.1 openhands-sdk==1.73.1 openhands-tools==1.73.1
+RUN useradd -m -u 1000 caban && mkdir -p /work && chown caban /work
+RUN git config --system user.name "Caban Agent" && git config --system user.email "agent@cabanlabs.com" && git config --system init.defaultBranch main && git config --system --add safe.directory "*"
+USER caban
+WORKDIR /work
+ENV PYTHONUNBUFFERED=1 NPM_CONFIG_PREFIX=/home/caban/.npm-global PATH=/home/caban/.npm-global/bin:/home/caban/.local/bin:/usr/local/bin:/usr/bin:/bin
+ENTRYPOINT ["tini","--"]
+CMD ["/opt/engine/bin/python","-m","openhands.agent_server","--host","0.0.0.0","--port","8000"]

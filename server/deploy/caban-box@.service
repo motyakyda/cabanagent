@@ -1,0 +1,8 @@
+[Unit]
+Description=Caban Agent: песочница %i
+After=caban-net.service
+Requires=caban-net.service
+[Service]
+ExecStart=/opt/caban-agent/deploy/box.py start %i
+ExecStopPost=/opt/caban-agent/deploy/box.py stop %i
+TimeoutStopSec=40

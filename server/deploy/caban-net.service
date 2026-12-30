@@ -1,0 +1,10 @@
+[Unit]
+Description=Caban Agent: запреты для песочниц
+Before=caban-agent.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/caban-agent/caban.nft
+ExecStart=/usr/sbin/apparmor_parser -r /etc/caban-agent/caban-sandbox.apparmor
+[Install]
+WantedBy=multi-user.target

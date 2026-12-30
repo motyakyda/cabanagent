@@ -1,0 +1,23 @@
+# Песочнице можно в интернет по обычным портам и в свой шлюз. На сервер, в частные сети и к соседям нельзя.
+table inet caban
+delete table inet caban
+table inet caban {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "caban*" ct state established,related accept
+    iifname "caban1" ip daddr 10.89.101.1 tcp dport 8772 accept
+    iifname "caban2" ip daddr 10.89.102.1 tcp dport 8772 accept
+    iifname "caban3" ip daddr 10.89.103.1 tcp dport 8772 accept
+    iifname "caban*" drop
+  }
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    iifname "caban*" ct state established,related accept
+    iifname "caban*" meta nfproto ipv6 drop
+    iifname "caban*" ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } drop
+    iifname "caban*" tcp dport { 22, 53, 80, 443 } ct state new limit rate over 100/second burst 300 packets drop
+    iifname "caban*" tcp dport { 22, 53, 80, 443 } accept
+    iifname "caban*" udp dport 53 accept
+    iifname "caban*" drop
+  }
+}
