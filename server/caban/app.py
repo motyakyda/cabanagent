@@ -881,8 +881,8 @@ class Limit(BaseModel):
 
 @app.put('/api/compact')
 def set_compact(b: Limit, u=Boss):
-    if b.limit not in gate.LIMITS:
-        raise stop(400, 'Такого порога нет')
+    if b.limit and not gate.LIMITS[0] <= b.limit <= gate.LIMITS[1]:
+        raise stop(400, 'Порог может быть от 16 до 1000 тысяч токенов')
     return fresh(u, compact=b.limit)
 
 

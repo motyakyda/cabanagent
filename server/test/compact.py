@@ -23,6 +23,7 @@ llm('x' * 340_000); ok('подрос: сжимаем снова', len(asked) == 
 gate.squeezing.clear(); gate.least.clear()
 ok('настройка', a.put('/api/compact', json={'limit': 0}).json()['compact'] == 0 and a.put('/api/compact', json={'limit': 5}).status_code == 400)
 llm('x' * 900_000); ok('выключен', len(asked) == 2)
+ok('своё значение', a.put('/api/compact', json={'limit': 47500}).json()['compact'] == 47500 and all(a.put('/api/compact', json={'limit': x}).status_code == 400 for x in (15999, 1000001, -1)))
 a.put('/api/compact', json={'limit': 32000}); llm('x' * 140_000); ok('новый порог сразу действует', len(asked) == 3)
 ear = asyncio.Queue(); gate.ears['c1'] = {ear}
 ok('пересказ идёт к модели', llm('x', gate.MARK + ' for') == 200 and len(asked) == 3)
