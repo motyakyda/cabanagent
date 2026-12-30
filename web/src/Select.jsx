@@ -19,10 +19,11 @@ export default function Select({ label, value, options, onChange, icon, free, cl
   const agree = () => { setAsking(false); free.set(true) }
 
   const show = () => {
+    setHot(chosen)
+    if (innerWidth < 768) return setAt({ sheet: true })
     const r = btn.current.getBoundingClientRect(), want = Math.min(items.length * 40 + 10, 260) + (free ? 58 : 0)
     const up = innerHeight - r.bottom < want + 12 && r.top > innerHeight - r.bottom
     const width = Math.min(Math.max(r.width, free ? 290 : 220), innerWidth - 16)
-    setHot(chosen)
     setAt({ width, left: Math.max(8, Math.min(r.left, innerWidth - width - 8)), maxHeight: (up ? r.top : innerHeight - r.bottom) - 12, ...(up ? { bottom: innerHeight - r.top + 6 } : { top: r.bottom + 6 }), transformOrigin: up ? 'bottom' : 'top' })
   }
   const pick = (i) => { if (i === items.length) return flip(); if (items[i].disabled) return; close(); if (items[i].value !== value) onChange(items[i].value) }
@@ -36,7 +37,7 @@ export default function Select({ label, value, options, onChange, icon, free, cl
 
   // Прокрутка или изменение окна уводят кнопку из-под списка, поэтому закрываем.
   useEffect(() => {
-    if (!open) return
+    if (!open || at.sheet) return
     const away = (e) => { if (!list.current?.contains(e.target)) close() }
     addEventListener('scroll', away, true); addEventListener('resize', close)
     return () => { removeEventListener('scroll', away, true); removeEventListener('resize', close) }
@@ -51,19 +52,21 @@ export default function Select({ label, value, options, onChange, icon, free, cl
         {icon}{items[chosen].brand && <Brand name={items[chosen].brand} size={15} />}<span className="min-w-0 flex-1 truncate">{items[chosen].label}</span>
         <ChevronDown size={14} className={`shrink-0 text-faint transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && createPortal(
-        <div ref={list} style={at} onPointerDown={(e) => e.preventDefault()}
-          className="animate-pop fixed z-50 overflow-y-auto border border-line bg-panel p-1 font-sans text-[14px] text-fg shadow-[0_18px_40px_-12px_rgb(0_0_0/.55)]">
+      {open && createPortal(<>
+        {at.sheet && <div aria-hidden="true" onPointerDown={(e) => e.preventDefault()} onClick={close} className="fixed inset-0 z-50 bg-ink/75" />}
+        <div ref={list} style={at.sheet ? undefined : at} onPointerDown={(e) => e.preventDefault()}
+          className={`fixed z-50 overflow-y-auto bg-panel font-sans text-fg ${at.sheet ? 'inset-x-0 bottom-0 max-h-[75dvh] animate-sheet overscroll-contain border-t border-line px-2 pt-4 pb-[max(12px,env(safe-area-inset-bottom))] text-[16px]' : 'animate-pop border border-line p-1 text-[14px] shadow-[0_18px_40px_-12px_rgb(0_0_0/.55)]'}`}>
+          {at.sheet && <p className="px-3 pb-2 text-[14px] text-faint">{label}</p>}
           <ul id={id} role="listbox" aria-label={label}>
           {items.map((o, i) => <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={i === chosen} aria-disabled={o.disabled} onPointerMove={() => !o.disabled && setHot(i)} onClick={() => pick(i)}
-            className={`flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 ${o.disabled ? 'cursor-default text-faint' : i === hot ? 'bg-raise' : ''}`}>
+            className={`flex ${at.sheet ? 'min-h-13' : 'min-h-10'} cursor-pointer items-center gap-3 px-3 py-2 ${o.disabled ? 'cursor-default text-faint' : i === hot ? 'bg-raise' : ''}`}>
             {o.brand && <Brand name={o.brand} size={18} />}
             <span className="min-w-0 flex-1">{o.label}{o.note && <span className="block text-[12px]">{o.note}</span>}</span>
             {i === chosen && <Check size={15} className="shrink-0 text-brand" />}
           </li>)}
           </ul>
           {free && <Aliberated id={`${id}-${items.length}`} {...free} hot={hot === items.length} onHover={() => !free.off && setHot(items.length)} onToggle={flip} />}
-        </div>, document.body)}
+        </div></>, document.body)}
       {asking && createPortal(<Warning onYes={agree} onNo={() => setAsking(false)} />, document.body)}
     </>
   )

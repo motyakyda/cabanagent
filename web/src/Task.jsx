@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Brain, Check, Clock, ChevronRight, Circle, Download, Ellipsis, ExternalLink, FileText, Globe, GitPullRequest, ListChecks, Loader2, Pencil, Search, Square, Terminal, Wrench } from 'lucide-react'
+import { AlertTriangle, Brain, Check, Clock, ChevronRight, Circle, Download, Ellipsis, ExternalLink, FileText, Globe, GitPullRequest, ListChecks, Loader2, Menu, Pencil, Search, Square, Terminal, Wrench } from 'lucide-react'
 import Markdown, { Files } from './Markdown'
 import Worker, { useFolded } from './Worker'
 import Browser from './Browser'
@@ -35,7 +35,7 @@ function Step({ s, live, onOpen }) {
   return (
     <div className="min-w-0 animate-rise">
       <button aria-expanded={more ? open : undefined} onClick={() => { if (more) setOpen(!open); if (s.t === 'edit') onOpen('diff', s.label) }} disabled={!more && s.t !== 'edit'}
-        className="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 px-2 py-1.5 text-left text-[13px] text-soft transition-colors enabled:hover:bg-raise disabled:cursor-default">
+        className="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 px-2 py-1.5 text-left text-[13px] text-soft transition-colors enabled:hover:bg-raise disabled:cursor-default max-md:py-2.5 max-md:text-[14px]">
         {live ? <Loader2 size={14} className="shrink-0 animate-spin text-brand" /> : <Icon size={14} className="shrink-0 text-faint" />}
         <span className="shrink-0">{live ? now : past}</span>
         <code className="truncate font-mono text-fg">{what.split('\n')[0]}</code>
@@ -73,7 +73,7 @@ function Item({ s, live, active, onOpen, onRetry }) {
   if (s.t === 'error') return <div role="alert" className="my-3 animate-rise border border-del/50 px-4 py-3 text-[14px]">
     <p className="flex items-center gap-2.5"><AlertTriangle size={15} className="shrink-0 text-del" />{s.text}</p>
     <div className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-2 text-[13px]">{onRetry && <button onClick={onRetry} className="underline underline-offset-4 hover:text-brand">Попробовать ещё раз</button>}
-      {/ключ/i.test(s.text) && <a href="#/settings" className="underline underline-offset-4 hover:text-brand">Открыть настройки</a>}
+      {/ключ/i.test(s.text) && <a href="#/settings/agent" className="underline underline-offset-4 hover:text-brand">Открыть настройки</a>}
       {s.detail && <details className="min-w-0 text-soft"><summary>Подробности</summary><pre className="mt-2 font-mono text-xs break-words whitespace-pre-wrap">{s.detail}</pre></details>}</div>
   </div>
   return isStep(s) ? <Step s={s} live={live} onOpen={onOpen} /> : null
@@ -83,7 +83,7 @@ function Ask({ items, onAnswer, busy }) {
   return <div className="my-3 animate-rise border-2 border-brand p-4">
     <p className="text-[14px] text-soft">Агент просит разрешения</p>
     {items.map((i) => <code key={i.id} className="mt-2 block max-h-48 overflow-auto font-mono text-[14px] leading-relaxed break-words whitespace-pre-wrap">{i.cmd !== undefined ? <><span className="text-faint">$ </span>{i.cmd}</> : `${verbs[i.t][1]}: ${i.label}`}</code>)}
-    <div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={() => onAnswer(false)} className="h-9 bg-fg px-4 text-[13px] font-medium text-ink hover:bg-brand disabled:opacity-50">Запретить</button>
+    <div className="mt-4 flex flex-wrap gap-2 max-md:[&>button]:h-12 max-md:[&>button]:flex-1 max-md:[&>button]:px-2 max-md:[&>button]:text-[14px] max-md:[&>button]:whitespace-nowrap"><button disabled={busy} onClick={() => onAnswer(false)} className="h-9 bg-fg px-4 text-[13px] font-medium text-ink hover:bg-brand disabled:opacity-50">Запретить</button>
       <button disabled={busy} onClick={() => onAnswer(true)} className="h-9 bg-raise px-4 text-[13px] hover:bg-line disabled:opacity-50">Разрешить один раз</button></div>
   </div>
 }
@@ -98,9 +98,9 @@ function Work({ task, items, st, tab, setTab, focus, changes }) {
   const Tab = ({ id, children, n }) => <button role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`-mb-px h-full shrink-0 border-b px-1 transition-colors ${tab === id ? 'border-fg text-fg' : 'border-transparent text-faint hover:text-soft'}`}>{children}{n > 0 && <span className="ml-1.5 text-faint tabular-nums">{n}</span>}</button>
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
-      <div role="tablist" className="flex h-11 shrink-0 items-center gap-4 overflow-x-auto border-b border-line px-4 text-[13px]">
+      <div role="tablist" className="flex h-11 shrink-0 items-center gap-4 overflow-x-auto border-b border-line px-4 text-[13px] max-md:gap-5 max-md:text-[14px]">
         <Tab id="diff" n={files.length}>Изменения</Tab><Tab id="term" n={runs.length}>Терминал</Tab>{shots.length > 0 && <Tab id="web">Браузер</Tab>}{changes?.page && <Tab id="page">Страница</Tab>}
-        {files.length > 0 && <a href={`/api/tasks/${task.id}/zip`} download className="ml-auto flex shrink-0 items-center gap-1.5 text-soft hover:text-fg"><Download size={14} />Скачать</a>}
+        {files.length > 0 && <a href={`/api/tasks/${task.id}/zip`} download className="ml-auto flex shrink-0 items-center gap-1.5 text-soft hover:text-fg max-md:h-11 max-md:px-1"><Download size={16} /><span className="max-md:sr-only">Скачать</span></a>}
       </div>
       <div ref={box} className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'diff' && (files.length ? files.map((f) => <div key={f.path} data-file={f.path}><Diff file={f} /></div>) : <p className="p-4 text-[13px] text-faint">Правки появятся здесь.</p>)}
@@ -113,12 +113,12 @@ function Work({ task, items, st, tab, setTab, focus, changes }) {
         {tab === 'page' && changes?.page && <div className="relative h-full min-h-72 bg-white"><iframe key={changes.at} title="Страница, которую сделал агент" src={changes.page} sandbox="allow-scripts allow-forms allow-modals" className="h-full w-full border-0" />
           <a href={changes.page} target="_blank" rel="noreferrer noopener" aria-label="Открыть в новой вкладке" className="absolute right-3 bottom-3 grid size-9 place-items-center border border-line bg-panel hover:bg-raise"><ExternalLink size={15} /></a></div>}
       </div>
-      <div className="shrink-0 border-t border-line transition-[height] duration-700 ease-[cubic-bezier(.16,1,.3,1)]" style={{ height: folded ? 45 : files.length || tab !== 'diff' ? '34%' : '60%' }}><Worker {...moodOf(st, items)} className="h-full" /></div>
+      <div className="shrink-0 border-t border-line transition-[height] max-md:hidden duration-700 ease-[cubic-bezier(.16,1,.3,1)]" style={{ height: folded ? 45 : files.length || tab !== 'diff' ? '34%' : '60%' }}><Worker {...moodOf(st, items)} className="h-full" /></div>
     </div>
   )
 }
 
-export default function Task({ task, onSettings }) {
+export default function Task({ task, onSettings, onMenu }) {
   const id = task.id
   const [turn, setTurn] = useState(0)
   const live = useStream(id, turn), { items, tokens } = live
@@ -185,21 +185,23 @@ export default function Task({ task, onSettings }) {
   return (
     <Files.Provider value={`/api/tasks/${id}/file`}>
     <div className="flex min-h-0 min-w-0 flex-1 animate-rise flex-col">
-      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line px-5 max-md:flex-wrap max-md:py-2.5">
-        <div className="min-w-0 flex-1"><h1 className="truncate text-[14px] font-medium">{task.title}</h1>
-          <p className="truncate font-mono text-xs text-faint">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(model)}{(tokens > 0 || live.zero > 0) && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}</p></div>
-        <span role="status" className="flex shrink-0 items-center gap-1.5 text-[13px] text-soft"><State st={st} />{st.label}</span>
-        {task.pr ? <a href={task.pr} target="_blank" rel="noreferrer noopener" className="flex h-9 shrink-0 items-center gap-2 bg-raise px-3 text-[13px] text-add hover:bg-line"><GitPullRequest size={14} />Pull Request</a> : null}
-        {task.repo && !running && !queued && task.phase === 'code' && changes?.files.length > 0 && <button onClick={pr} disabled={!!busy} className="flex h-9 shrink-0 items-center gap-2 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60">{busy === 'pr' ? 'Отправляем' : task.pr ? 'Обновить' : 'Создать PR'}</button>}
-        <button onClick={onSettings} aria-label="Настройки чата" className="grid size-9 shrink-0 place-items-center text-faint hover:bg-raise hover:text-fg"><Ellipsis size={16} /></button>
+      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line px-5 max-lg:pl-1.5 max-md:flex-wrap max-md:gap-x-1 max-md:gap-y-0 max-md:border-b-0 max-md:pr-1.5">
+        <button onClick={onMenu} aria-label="Список чатов" className="grid size-11 shrink-0 place-items-center text-soft hover:text-fg lg:hidden"><Menu size={20} /></button>
+        <div className="min-w-0 flex-1 max-md:basis-[calc(100%-6.5rem)]"><h1 className="truncate text-[14px] font-medium max-md:text-[15px]">{task.title}</h1>
+          <p className="flex items-center gap-1.5 text-[13px] text-soft md:hidden"><State st={st} size={13} /><span className="truncate">{st.label}{(tokens > 0 || live.zero > 0) && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}{task.repo && ` · ${task.repo}`}</span></p>
+          <p className="truncate font-mono text-xs text-faint max-md:hidden">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(model)}{(tokens > 0 || live.zero > 0) && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}</p></div>
+        <span role="status" className="flex shrink-0 items-center gap-1.5 text-[13px] text-soft max-md:sr-only"><State st={st} />{st.label}</span>
+        {task.pr ? <a href={task.pr} target="_blank" rel="noreferrer noopener" className="flex h-9 shrink-0 items-center gap-2 bg-raise px-3 text-[13px] text-add hover:bg-line max-md:order-last max-md:mx-2.5 max-md:mb-2 max-md:h-11 max-md:flex-1 max-md:justify-center"><GitPullRequest size={14} />Pull Request</a> : null}
+        {task.repo && !running && !queued && task.phase === 'code' && changes?.files.length > 0 && <button onClick={pr} disabled={!!busy} className="flex h-9 shrink-0 items-center gap-2 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60 max-md:order-last max-md:mx-2.5 max-md:mb-2 max-md:h-11 max-md:flex-1 max-md:justify-center max-md:text-[15px]">{busy === 'pr' ? 'Отправляем' : task.pr ? 'Обновить' : 'Создать PR'}</button>}
+        <button onClick={onSettings} aria-label="Настройки чата" className="grid size-9 shrink-0 place-items-center text-faint hover:bg-raise hover:text-fg max-md:size-11 max-md:text-soft"><Ellipsis size={18} /></button>
       </header>
       {err && <p role="alert" className="flex shrink-0 items-center gap-3 border-b border-line bg-raise px-5 py-2.5 text-[13px]"><AlertTriangle size={14} className="shrink-0 text-del" />{err}<button onClick={() => setErr('')} className="ml-auto text-soft hover:text-fg">Скрыть</button></p>}
-      <div className="grid shrink-0 grid-cols-2 border-b border-line text-[13px] md:hidden">
-        {[['chat', 'Чат'], ['work', 'Результат']].map(([v, t]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={`h-10 ${view === v ? 'bg-raise' : 'text-faint'}`}>{t}</button>)}
+      <div className="grid shrink-0 grid-cols-2 border-b border-line text-[14px] md:hidden">
+        {[['chat', 'Чат'], ['work', 'Результат']].map(([v, t]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={`-mb-px h-11 border-b-2 transition-colors ${view === v ? 'border-brand text-fg' : 'border-transparent text-faint'}`}>{t}{v === 'work' && changes?.files.length > 0 && <span className="ml-1.5 text-faint tabular-nums">{changes.files.length}</span>}</button>)}
       </div>
       <div className="flex min-h-0 flex-1">
         <div className={`min-h-0 min-w-0 flex-1 flex-col md:flex ${view === 'chat' ? 'flex' : 'hidden'}`}>
-          <div ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60 }} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          <div ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60 }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 max-md:px-4 max-md:py-4">
             {items.filter((s) => !asked.includes(s)).map((s) => <Item key={s.id} s={s} active={running} live={s.live && running} onOpen={(t, path) => { setTab(t); setFocus({ path }); setView('work') }} onRetry={s === lastError && status === 'error' ? resume : null} />)}
             {said && !heard && <p className="my-3 bg-raise px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap opacity-60">{said.text}</p>}
             {busy === 'compact' && !live.compact && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />Готовлюсь сжать разговор</p>}
@@ -207,15 +209,15 @@ export default function Task({ task, onSettings }) {
             {queued && <div className="my-3 flex animate-rise flex-wrap items-center gap-x-4 gap-y-2 border border-line px-4 py-3 text-[14px]"><Clock size={15} className="shrink-0 text-brand" /><span>{task.place > 1 ? `Перед тобой в очереди: ${task.place - 1}` : 'Ты следующий'}<span className="block text-[13px] text-faint">Запустится само, вкладку можно закрыть</span></span><button onClick={stop} className="ml-auto text-[13px] text-soft underline underline-offset-4 hover:text-fg">Выйти из очереди</button></div>}
             {running && !live.compact && !items.some((i) => isStep(i) && i.live) && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />{status === 'waking' ? 'Включаю песочницу, секунд 15' : status === 'setup' ? (task.repo ? 'Скачиваю репозиторий' : 'Готовлю папку') : 'Думает'}</p>}
             {asked.length > 0 && <Ask items={asked} busy={!!busy} onAnswer={(ok) => act('answer', () => api(`/tasks/${id}/answer`, { ok }))} />}
-            {st.plan && <div className="my-3 flex animate-rise flex-wrap items-center gap-3 border border-line p-3"><button onClick={approve} disabled={!!busy} className="h-9 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60">{busy === 'run' ? 'Начинаем' : 'Выполнить план'}</button><span className="text-[13px] text-faint">или напиши ниже, что поменять. Файлы пока не тронуты</span></div>}
+            {st.plan && <div className="my-3 flex animate-rise flex-wrap items-center gap-3 border border-line p-3"><button onClick={approve} disabled={!!busy} className="h-9 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60 max-md:h-12 max-md:w-full max-md:text-[15px]">{busy === 'run' ? 'Начинаем' : 'Выполнить план'}</button><span className="text-[13px] text-faint">или напиши ниже, что поменять. Файлы пока не тронуты</span></div>}
             {status === 'paused' && <p className="mt-3 text-[13px] text-faint">Остановлено. <button onClick={resume} className="text-fg underline underline-offset-4">Продолжить</button></p>}
             {status === 'stuck' && <p className="mt-3 text-[13px] text-faint">Агент ходит по кругу и остановился. Подскажи ему, что делать.</p>}
             {live.status === 'asleep' && !queued && !running && <p className="mt-3 text-[13px] text-faint">Песочница уснула без дела. Напиши что-нибудь, и она проснётся, файлы на месте.</p>}
             {status === 'lost' && <p className="mt-3 text-[13px] text-faint">Нет связи с песочницей. Лента обновится сама, когда она ответит.</p>}
           </div>
-          <Worker {...moodOf(st, items)} className={`shrink-0 transition-[height] duration-500 md:hidden ${folded ? 'h-11' : 'h-40'}`} />
+          <Worker {...moodOf(st, items)} className={`shrink-0 transition-[height] duration-500 md:hidden [@media(max-height:560px)]:hidden ${folded ? 'h-11' : 'h-36'}`} />
           <Compact now={live.compact} />
-          {status !== 'failed' && <div className="shrink-0 p-4 pt-0"><Composer plain attach onModel={change} commands={commands} placeholder={st.plan ? 'Что поменять в плане?' : running ? 'Добавь на ходу, агент прочитает' : 'Уточни или попроси доделать'} running={running && !['setup', 'waking'].includes(status)} onStop={stop} onSend={send} /></div>}
+          {status !== 'failed' && <div className="shrink-0 p-4 pt-0 max-md:px-2 max-md:pb-[max(8px,env(safe-area-inset-bottom))]"><Composer plain attach onModel={change} commands={commands} placeholder={st.plan ? 'Что поменять в плане?' : running ? 'Добавь на ходу, агент прочитает' : 'Уточни или попроси доделать'} running={running && !['setup', 'waking'].includes(status)} onStop={stop} onSend={send} /></div>}
         </div>
         <div className={`min-h-0 min-w-0 flex-[1.15] border-line md:flex md:border-l ${view === 'work' ? 'flex' : 'hidden'}`}><Work task={task} items={items} st={st} tab={tab === 'page' && !changes?.page ? 'diff' : tab} setTab={setTab} focus={focus} changes={changes} /></div>
       </div>

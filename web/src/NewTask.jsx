@@ -127,17 +127,17 @@ export default function NewTask() {
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />
       <h1 className="sr-only">Новая задача</h1>
 
-      <div className="relative mt-auto w-full max-w-[820px] self-center px-4 pb-6 md:px-8 md:pb-10">
-        <div ref={desk}>{!me.keys.length && <p className="mb-2 border border-brand bg-ink px-4 py-3 text-[14px]">{!me.team ? 'Чтобы я заработал, нужен твой ключ CabanLabs.' : me.boss ? 'Команде нужен свой ключ CabanLabs: из него оплачиваются общие задачи.' : 'Владелец команды ещё не добавил ключ CabanLabs.'} {me.boss && <a href="#/settings" className="text-brand underline underline-offset-4">Добавить ключ</a>}</p>}<Composer rows={2} focus attach below commands={[{ name: 'settings', hint: 'Настройки', run: () => { location.hash = '#/settings' } }]} label="Запустить" fill={fill} onType={(v) => { setText(v); setErr('') }} onSend={send} placeholder="Опиши, что сделать" /></div>
+      <div className="relative mt-auto w-full max-w-[820px] self-center px-4 pb-6 max-md:px-2 max-md:pb-[max(12px,env(safe-area-inset-bottom))] md:px-8 md:pb-10">
+        <div ref={desk}>{!me.keys.length && <p className="mb-2 border border-brand bg-ink px-4 py-3 text-[14px]">{!me.team ? 'Чтобы я заработал, нужен твой ключ CabanLabs.' : me.boss ? 'Команде нужен свой ключ CabanLabs: из него оплачиваются общие задачи.' : 'Владелец команды ещё не добавил ключ CabanLabs.'} {me.boss && <a href="#/settings/agent" className="text-brand underline underline-offset-4">Добавить ключ</a>}</p>}<Composer rows={2} focus attach below commands={[{ name: 'settings', hint: 'Настройки', run: () => { location.hash = '#/settings' } }]} label="Запустить" fill={fill} onType={(v) => { setText(v); setErr('') }} onSend={send} placeholder="Опиши, что сделать" /></div>
         <div className="flex min-h-11 flex-wrap items-center gap-x-4 bg-ink px-1 text-[13px] text-faint">
-          <p role="status" className={err ? 'text-del' : 'text-soft'}>{err ? <>{err}{/ключ/.test(err) && <> <a href="#/settings" className="text-fg underline underline-offset-4">Открыть</a></>}</> : away ? 'Побежал!' : asleep ? 'Задремал. Пошевели мышкой' : hacker && !shown.trim() ? 'Капюшон надет. Жду задачу' : mood.line}</p>
-          <Select label="Репозиторий" value={repo} onChange={(v) => { if (v === 'github') location.hash = '#/settings'; else setRepo(v) }} icon={<GitBranch size={13} />} className="ml-auto h-8 px-2 font-mono text-soft hover:bg-raise hover:text-fg"
+          <p role="status" className={err ? 'text-del' : 'text-soft'}>{err ? <>{err}{/ключ/.test(err) && <> <a href="#/settings/agent" className="text-fg underline underline-offset-4">Открыть</a></>}</> : away ? 'Побежал!' : asleep ? matchMedia('(pointer: coarse)').matches ? 'Задремал. Коснись экрана' : 'Задремал. Пошевели мышкой' : hacker && !shown.trim() ? 'Капюшон надет. Жду задачу' : mood.line}</p>
+          <Select label="Репозиторий" value={repo} onChange={(v) => { if (v === 'github') location.hash = '#/settings'; else setRepo(v) }} icon={<GitBranch size={13} />} className="ml-auto h-8 px-2 font-mono max-md:h-11 text-soft hover:bg-raise hover:text-fg"
             options={[{ value: '', label: 'Без репозитория' }, ...repos.map((r) => ({ value: r.name, label: r.name, note: r.private ? 'закрытый' : undefined })), ...(me.github ? [] : [{ value: 'github', label: 'Подключить GitHub', note: 'в настройках' }])]} />
         </div>
-        <ul className="grid gap-px border border-line bg-line sm:grid-cols-3">
-          {ideas[repo ? 'repo' : ''].map((t) => <li key={t}><button onClick={() => { setFill({ text: t }); setText(t); setHover('') }}
+        <ul className="grid gap-px border border-line bg-line max-sm:-mx-2 max-sm:flex max-sm:gap-2 max-sm:overflow-x-auto max-sm:border-0 max-sm:bg-transparent max-sm:px-2 max-sm:[scrollbar-width:none] sm:grid-cols-3 [@media(max-height:480px)]:hidden">
+          {ideas[repo ? 'repo' : ''].map((t) => <li key={t} className="max-sm:shrink-0"><button onClick={() => { setFill({ text: t }); setText(t); setHover('') }}
             onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(t)} onPointerLeave={() => setHover('')} onFocus={() => setHover(t)} onBlur={() => setHover('')}
-            className="h-full w-full bg-ink px-4 py-3 text-left text-[14px] text-soft transition-colors hover:bg-brand hover:text-ink">{t}</button></li>)}
+            className="h-full w-full bg-ink px-4 py-3 text-left text-[14px] max-sm:border max-sm:border-line max-sm:whitespace-nowrap text-soft transition-colors hover:bg-brand hover:text-ink">{t}</button></li>)}
         </ul>
       </div>
       {/* Запуск: лампочки загораются волной от стола. */}

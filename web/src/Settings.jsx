@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Bell, Bot, Check, ChevronRight, Globe, HardDrive, Shield, SlidersHorizontal, Ticket, User, Users, UsersRound } from 'lucide-react'
 import Logo, { Face } from './Logo'
 import Select from './Select'
 import { api, enter, go, menu, modelOf, refresh, setMe, setModels, useMe, useModels, loadTasks, useTasks } from './api'
@@ -16,7 +16,7 @@ const Group = ({ title, children }) => <section className="mb-12"><h2 className=
 
 // Строка настройки: слева название и пояснение, справа управление.
 const Row = ({ name, hint, wide, children }) => (
-  <div className={`flex gap-x-8 gap-y-3 border-b border-line py-4 ${wide ? 'flex-col' : 'items-center justify-between max-sm:flex-wrap'}`}>
+  <div className={`flex gap-x-8 gap-y-3 border-b border-line py-4 ${wide ? 'flex-col' : 'items-center justify-between max-sm:flex-wrap max-sm:has-[>[role=switch]]:flex-nowrap'}`}>
     <div className="min-w-0"><p className="text-[15px]">{name}</p>
       {hint && <p className="mt-0.5 max-w-[54ch] text-[13px] leading-relaxed text-soft">{hint}</p>}</div>
     {children}
@@ -30,8 +30,8 @@ const Switch = ({ on, label, ...p }) => (
 )
 
 const Pick = ({ label, value, items, onPick }) => (
-  <div role="group" aria-label={label} className="flex shrink-0 border border-line bg-panel p-1">
-    {items.map(([id, text, icon]) => <button key={id} aria-pressed={value === id} onClick={() => onPick(id)} className={`flex h-9 items-center gap-2 px-3.5 text-[14px] transition-colors ${value === id ? 'bg-raise text-fg' : 'text-soft hover:text-fg'}`}>{icon}{text}</button>)}
+  <div role="group" aria-label={label} className="flex shrink-0 border border-line bg-panel p-1 max-sm:w-full">
+    {items.map(([id, text, icon]) => <button key={id} aria-pressed={value === id} onClick={() => onPick(id)} className={`flex h-9 items-center gap-2 px-3.5 text-[14px] whitespace-nowrap transition-colors max-sm:h-11 max-sm:flex-1 max-sm:justify-center max-sm:px-1 ${value === id ? 'bg-raise text-fg' : 'text-soft hover:text-fg'}`}>{icon}{text}</button>)}
   </div>
 )
 
@@ -94,7 +94,7 @@ function AutoCompact() {
     set(n)
   }
   return <Row name="Автокомпакт" hint={<>{limits[me.compact] || `Сжимает, когда разговор дорастёт примерно до ${size} токенов.`} Действует во всех чатах сразу.{err && <span role="alert" className="block text-del">{err}</span>}</>}>
-    {me.boss ? <div className="grid justify-items-start gap-2 sm:justify-items-end">
+    {me.boss ? <div className="grid justify-items-start gap-2 max-sm:w-full sm:justify-items-end">
       <Pick label="Автокомпакт" value={open || own ? 'own' : me.compact} onPick={pick} items={[...items, ['own', own && !open ? size : 'Своё']]} />
       {open && <form onSubmit={save} className="flex items-center gap-2">
         <input autoFocus value={text} onChange={(e) => { setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr('') }} inputMode="decimal" aria-label="Порог в тысячах токенов" aria-invalid={!!err} placeholder="80" className={`${field} h-10 w-20 px-3 tabular-nums`} />
@@ -242,22 +242,27 @@ function People() {
   </>
 }
 
-const tabs = [['general', 'Общие', General], ['agent', 'Агент', Agent], ['notices', 'Уведомления', Notices], ['privacy', 'Приватность', Privacy], ['browser', 'Браузер', Profiles], ['storage', 'Хранилище', Storage], ['team', 'Команда', Team], ['invites', 'Приглашения', Invites], ['account', 'Аккаунт', Account], ['people', 'Люди', People]]
+const tabs = [['general', 'Общие', General, SlidersHorizontal, 'Имя, зверь, цвета'], ['agent', 'Агент', Agent, Bot, 'Ключи, GitHub, память'], ['notices', 'Уведомления', Notices, Bell, 'Когда звать'], ['privacy', 'Приватность', Privacy, Shield, 'Что хранится'], ['browser', 'Браузер', Profiles, Globe, 'Профили агента'], ['storage', 'Хранилище', Storage, HardDrive, 'Место и очистка'], ['team', 'Команда', Team, Users, 'Общие задачи'], ['invites', 'Приглашения', Invites, Ticket, 'Позвать друзей'], ['account', 'Аккаунт', Account, User, 'Почта, пароль, выход'], ['people', 'Люди', People, UsersRound, 'Кто пользуется']]
 
-export default function Settings() {
-  const me = useMe(), [tab, setTab] = useState(me && !me.keys.length ? 'agent' : 'general')
+// open приходит из адреса: на телефоне раздел открывается отдельным экраном, и работает кнопка «Назад».
+export default function Settings({ open }) {
+  const me = useMe(), [tab, setTab] = useState(open || (me && !me.keys.length ? 'agent' : 'general'))
+  useEffect(() => { if (open) setTab(open) }, [open])
   const mine = tabs.filter(([id]) => (id === 'people' ? me?.admin : me || !['agent', 'browser', 'storage', 'team', 'invites', 'account'].includes(id)))
-  const Body = tabs.find((t) => t[0] === tab)[2]
+  const now = tabs.find((t) => t[0] === tab) || tabs[0], Body = now[2], far = open ? 'max-lg:hidden' : ''
+  const choose = (id) => { if (matchMedia('(min-width: 1024px)').matches) setTab(id); else location.hash = `#/settings/${id}` }
   return (
     <div className="min-h-dvh">
-      <header className="flex h-16 items-center justify-between px-5 lg:px-8"><a href="#/"><Logo /></a><a href={me ? '#/new' : '#/login'} className="flex items-center gap-2 text-[14px] text-soft hover:text-fg"><ArrowLeft size={15} />{me ? 'К задачам' : 'Войти'}</a></header>
-      <div className="mx-auto max-w-[1000px] px-5 pt-4 pb-10 lg:pt-10">
-        <h1 className="mb-6 font-mono text-[2.1rem] leading-tight tracking-[-0.045em] lg:mb-10">Настройки</h1>
+      {open && <header className="sticky top-0 z-10 flex h-14 items-center gap-1 border-b border-line bg-ink px-1.5 lg:hidden"><a href="#/settings" aria-label="Все настройки" className="grid size-11 place-items-center text-soft hover:text-fg"><ArrowLeft size={20} /></a><p className="text-[16px] font-medium">{now[1]}</p></header>}
+      <header className={`flex h-16 items-center justify-between px-5 max-lg:h-14 lg:px-8 ${far}`}><a href="#/"><Logo /></a><a href={me ? '#/new' : '#/login'} className="flex items-center gap-2 text-[14px] text-soft hover:text-fg max-lg:h-11"><ArrowLeft size={15} />{me ? 'К задачам' : 'Войти'}</a></header>
+      <div className={`mx-auto max-w-[1000px] px-5 pt-4 pb-10 lg:pt-10 ${open ? 'max-lg:pt-6' : ''}`}>
+        <h1 className={`mb-6 font-mono text-[2.1rem] leading-tight tracking-[-0.045em] max-lg:mb-4 lg:mb-10 ${far}`}>Настройки</h1>
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-14">
-          <nav aria-label="Разделы настроек" className="flex shrink-0 flex-wrap gap-1 lg:sticky lg:top-8 lg:w-48 lg:flex-col lg:flex-nowrap lg:self-start">
-            {mine.map(([id, t]) => <button key={id} aria-current={tab === id} onClick={() => setTab(id)} className={`h-10 shrink-0 px-3 text-left text-[15px] transition-colors ${tab === id ? 'bg-raise font-medium' : 'text-soft hover:bg-panel hover:text-fg'}`}>{t}</button>)}
+          <nav aria-label="Разделы настроек" className={`flex shrink-0 flex-col max-lg:-mx-5 max-lg:border-t max-lg:border-line lg:sticky lg:top-8 lg:w-48 lg:gap-1 lg:self-start ${far}`}>
+            {mine.map(([id, t, , Icon, hint]) => <button key={id} aria-current={tab === id} onClick={() => choose(id)} className={`flex h-10 shrink-0 items-center px-3 text-left text-[15px] transition-colors max-lg:h-auto max-lg:min-h-16 max-lg:gap-4 max-lg:border-b max-lg:border-line max-lg:px-5 max-lg:active:bg-panel ${tab === id ? 'lg:bg-raise lg:font-medium' : 'lg:text-soft lg:hover:bg-panel lg:hover:text-fg'}`}>
+              <Icon size={19} className="shrink-0 text-faint lg:hidden" /><span className="min-w-0 flex-1">{t}<span className="block text-[13px] text-faint lg:hidden">{hint}</span></span><ChevronRight size={16} className="shrink-0 text-faint lg:hidden" /></button>)}
           </nav>
-          <main key={tab} className="animate-rise min-w-0 flex-1 [--edge:var(--color-line)] [--mark:var(--color-brand)]">{mine.some(([id]) => id === tab) ? <Body /> : null}<p className="text-[13px] text-faint"><a href="#/rules" className="underline underline-offset-4 hover:text-fg">Правила сервиса</a>. Работает на движке <a href="https://github.com/OpenHands/software-agent-sdk" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4 hover:text-fg">OpenHands</a>, лицензия MIT.</p></main>
+          <main key={tab} className={`animate-rise min-w-0 flex-1 [--edge:var(--color-line)] [--mark:var(--color-brand)] ${open ? '' : 'max-lg:hidden'}`}>{mine.some(([id]) => id === tab) ? <Body /> : null}<p className="text-[13px] text-faint"><a href="#/rules" className="underline underline-offset-4 hover:text-fg">Правила сервиса</a>. Работает на движке <a href="https://github.com/OpenHands/software-agent-sdk" target="_blank" rel="noreferrer noopener" className="underline underline-offset-4 hover:text-fg">OpenHands</a>, лицензия MIT.</p></main>
         </div>
       </div>
     </div>

@@ -156,6 +156,7 @@ const templates = [
   { name: 'explain', hint: 'Объяснить проект', text: 'Изучи проект и коротко объясни, как он устроен и как его запускать.' },
 ]
 let key = 0
+const touch = matchMedia('(pointer: coarse)').matches
 
 export function Composer({ onSend, onStop, running, placeholder, rows = 2, label = 'Отправить', example, onType, fill, focus, plain, attach, commands, below, onModel }) {
   const [v, setV] = useState('')
@@ -199,7 +200,8 @@ export function Composer({ onSend, onStop, running, placeholder, rows = 2, label
       if (e.key === 'Tab') { e.preventDefault(); return send() }
       if (e.key === 'Escape') { e.preventDefault(); return put('') }
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() }
+    // На телефоне Enter переносит строку, отправляет кнопка.
+    if (e.key === 'Enter' && !touch && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() }
   }
   return (
     <form onSubmit={(e) => { e.preventDefault(); send() }} className={`relative border bg-panel transition-colors focus-within:border-faint ${over ? 'border-brand' : 'border-line'}`}
@@ -207,7 +209,7 @@ export function Composer({ onSend, onStop, running, placeholder, rows = 2, label
       onDrop={(e) => { if (attach && e.dataTransfer.files.length) { e.preventDefault(); setOver(false); add(e.dataTransfer.files) } }}>
       {found.length > 0 && <ul role="listbox" aria-label="Команды" className={`absolute left-0 z-20 w-full max-w-md overflow-y-auto border border-line bg-panel py-1 ${below ? 'top-full mt-1 max-h-48' : 'bottom-full mb-1 max-h-64'}`}>
         {found.map((c, i) => <li key={c.name} role="option" aria-selected={i === pick}><button type="button" onClick={() => use(c)} onPointerEnter={() => setPick(i)} ref={i === pick ? (el) => el?.scrollIntoView({ block: 'nearest' }) : null}
-          className={`flex w-full items-baseline gap-3 px-3 py-2 text-left text-[13px] ${i === pick ? 'bg-raise' : ''}`}><code className="w-24 shrink-0 font-mono text-fg">/{c.name}</code><span className="truncate text-faint">{c.hint}</span></button></li>)}
+          className={`flex w-full items-baseline gap-3 px-3 py-2 text-left text-[13px] max-md:py-3 max-md:text-[14px] ${i === pick ? 'bg-raise' : ''}`}><code className="w-24 shrink-0 font-mono text-fg">/{c.name}</code><span className="truncate text-faint">{c.hint}</span></button></li>)}
       </ul>}
       {files.length > 0 && <ul className="flex flex-wrap gap-2 px-3 pt-3">
         {files.map((f) => <li key={f.k} title={f.error || f.name} className={`flex max-w-full items-center gap-2 bg-raise py-1.5 pr-1.5 pl-2.5 text-[13px] ${f.error ? 'text-del' : 'text-soft'}`}>
@@ -215,26 +217,26 @@ export function Composer({ onSend, onStop, running, placeholder, rows = 2, label
           <span className="truncate">{f.name}{f.error && `: ${f.error}`}</span>
           <button type="button" aria-label={`Убрать ${f.name}`} onClick={() => setFiles((all) => all.filter((x) => x.k !== f.k))} className="grid size-5 shrink-0 place-items-center text-faint hover:text-fg"><X size={13} /></button></li>)}
       </ul>}
-      <textarea ref={area} autoFocus={focus} value={v} rows={rows} aria-label={placeholder} placeholder={placeholder} onChange={(e) => { setV(e.target.value); setPick(0); onType?.(e.target.value) }}
+      <textarea ref={area} autoFocus={focus && !touch} value={v} rows={rows} aria-label={placeholder} placeholder={placeholder} onChange={(e) => { setV(e.target.value); setPick(0); onType?.(e.target.value) }}
         onPaste={(e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files) } }}
         onKeyDown={keys}
-        className="block w-full resize-none bg-transparent px-4 pt-3.5 text-[15px] leading-relaxed placeholder:text-faint" />
-      <div className="flex items-center gap-2 p-2">
+        className="block w-full resize-none bg-transparent px-4 pt-3.5 text-[15px] leading-relaxed placeholder:text-faint max-md:max-h-44 max-md:min-h-12 max-md:field-sizing-content" />
+      <div className="flex items-center gap-2 p-2 max-md:gap-1 max-md:p-1.5">
         {attach && <>
           <input ref={chooser} type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = '' }} />
-          <button type="button" aria-label="Прикрепить файлы" title="Прикрепить файлы (до 25 МБ)" onClick={() => chooser.current.click()} className="grid size-8 shrink-0 place-items-center text-faint hover:bg-raise hover:text-fg"><Paperclip size={15} /></button>
+          <button type="button" aria-label="Прикрепить файлы" title="Прикрепить файлы (до 25 МБ)" onClick={() => chooser.current.click()} className="grid size-8 shrink-0 place-items-center text-faint hover:bg-raise hover:text-fg max-md:size-10 max-md:text-soft"><Paperclip size={17} /></button>
         </>}
-        {commands && <button type="button" aria-label="Команды" title="Команды" onClick={() => put(v.startsWith('/') ? '' : '/')} className="grid size-8 shrink-0 place-items-center text-faint hover:bg-raise hover:text-fg"><Slash size={14} /></button>}
+        {commands && <button type="button" aria-label="Команды" title="Команды" onClick={() => put(v.startsWith('/') ? '' : '/')} className={`grid size-8 shrink-0 place-items-center text-faint hover:bg-raise hover:text-fg max-md:size-10 max-md:text-soft ${plain ? '' : 'max-sm:hidden'}`}><Slash size={15} /></button>}
         {!plain && <div className="flex bg-raise p-0.5 text-[13px]">
           {['Код', 'План'].map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
-            className={`px-2 py-1 transition-colors sm:px-2.5 ${mode === m ? 'bg-line text-fg' : 'text-faint hover:text-soft'}`}>{m}</button>)}
+            className={`px-2.5 py-1 transition-colors max-md:h-9 ${mode === m ? 'bg-line text-fg' : 'text-faint hover:text-soft'}`}>{m}</button>)}
         </div>}
         {(!plain || onModel) && <span className="relative min-w-0">
           {free && <Sparks className="-inset-x-5 -top-14 -bottom-4 h-[calc(100%+4.5rem)] w-[calc(100%+2.5rem)]" />}
-          <Select label="Модель" value={model} options={menu(models)} onChange={() => {}} free={{ on: free, set: onModel ? (v) => onModel(v ? FREE : model) : setFree, off: !/deepseek/i.test(model) }} className={`relative h-8 max-w-full px-2 text-[13px] hover:bg-raise ${free ? 'text-brand' : 'text-soft hover:text-fg'}`} />
+          <Select label="Модель" value={model} options={menu(models)} onChange={() => {}} free={{ on: free, set: onModel ? (v) => onModel(v ? FREE : model) : setFree, off: !/deepseek/i.test(model) }} className={`relative h-8 max-w-full px-2 text-[13px] max-md:h-10 hover:bg-raise ${free ? 'text-brand' : 'text-soft hover:text-fg'}`} />
         </span>}
-        {running && onStop && <button type="button" onClick={onStop} className="flex h-8 items-center gap-2 bg-raise px-3 text-[13px] hover:bg-line"><Square size={11} fill="currentColor" />Стоп</button>}
-        <button className="ml-auto flex h-8 items-center gap-1.5 bg-fg px-3 text-[13px] font-medium text-ink transition-colors hover:bg-brand">{label}<ArrowUp size={14} className="max-sm:hidden" /></button>
+        {running && onStop && <button type="button" onClick={onStop} className="flex h-8 shrink-0 items-center gap-2 bg-raise px-3 text-[13px] hover:bg-line max-md:ml-auto max-md:size-10 max-md:justify-center max-md:px-0"><Square size={12} fill="currentColor" /><span className="max-md:sr-only">Стоп</span></button>}
+        <button className={`flex h-8 shrink-0 items-center gap-1.5 bg-fg px-3 text-[13px] font-medium text-ink transition-colors hover:bg-brand max-md:h-10 ${running && onStop ? 'md:ml-auto' : 'ml-auto'} ${attach ? 'max-md:w-10 max-md:justify-center max-md:px-0' : ''}`}><span className={attach ? 'max-md:sr-only' : ''}>{label}</span><ArrowUp size={attach && touch ? 18 : 14} className={attach ? '' : 'max-sm:hidden'} /></button>
       </div>
     </form>
   )

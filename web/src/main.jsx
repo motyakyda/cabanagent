@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, Ellipsis, List, Users, Loader2, Plus, Settings as Gear, Trash2 } from 'lucide-react'
+import { ArrowRight, Ellipsis, Menu, Users, X, Loader2, Plus, Settings as Gear, Trash2 } from 'lucide-react'
 import './app.css'
 import Login from './Login'
 import Logo from './Logo'
@@ -97,6 +97,7 @@ function JoinTeam({ code }) {
 
 function Workspace({ id }) {
   const tasks = useTasks(), bad = usePoll()
+  const swipe = useRef(0)
   const [menu, setMenu] = useState(false), [edit, setEdit] = useState(null), [removing, setRemoving] = useState(false), [pop, setPop] = useState(null)
   const settings = (chat, del = false) => { setRemoving(del); setEdit(chat); setPop(null); setMenu(false) }
   // Меню строки: по кнопке «⋯» или правым кликом.
@@ -117,32 +118,34 @@ function Workspace({ id }) {
   }, [menu])
   const task = tasks?.find((t) => t.id === id)
   const edited = tasks?.find((t) => t.id === edit)
-  const list = tasks?.length ? tasks.map((t) => <div key={t.id} onContextMenu={(e) => openMenu(e, t.id)} className="group relative shrink-0"><a href={`#/task/${t.id}`} aria-current={t.id === id ? 'page' : undefined} className={`flex items-start gap-2.5 py-2 pr-10 pl-2.5 transition-colors ${t.id === id ? 'bg-raise' : 'text-soft hover:bg-panel'}`}>
-    <span className="pt-0.5"><State st={stateOf(t.status, t.phase, false, t.place)} size={13} /></span><span className="min-w-0"><span className="block truncate text-[13px]">{t.title}</span><span className="block truncate font-mono text-xs text-faint">{t.by ? `${t.by} · ` : ''}{t.repo || 'без репозитория'}</span></span></a>
-    <button type="button" onClick={(e) => openMenu(e, t.id)} aria-haspopup="menu" aria-label={`Меню чата «${t.title}»`} className={`absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center text-faint hover:bg-line hover:text-fg focus-visible:opacity-100 lg:group-hover:opacity-100 ${t.id === id || pop?.id === t.id ? '' : 'lg:opacity-0'}`}><Ellipsis size={16} /></button></div>)
-    : tasks && <p className="px-2.5 py-2 text-[13px] text-faint">Задач пока нет</p>
+  const list = tasks?.length ? tasks.map((t) => <div key={t.id} onContextMenu={(e) => openMenu(e, t.id)} className="group relative shrink-0"><a href={`#/task/${t.id}`} aria-current={t.id === id ? 'page' : undefined} className={`flex items-start gap-2.5 py-2 pr-10 pl-2.5 transition-colors max-lg:gap-3 max-lg:py-3 max-lg:pr-12 max-lg:pl-3 ${t.id === id ? 'bg-raise' : 'text-soft hover:bg-panel'}`}>
+    <span className="pt-0.5"><State st={stateOf(t.status, t.phase, false, t.place)} size={13} /></span><span className="min-w-0"><span className="block truncate text-[13px] max-lg:text-[15px]">{t.title}</span><span className="block truncate font-mono text-xs text-faint">{t.by ? `${t.by} · ` : ''}{t.repo || 'без репозитория'}</span></span></a>
+    <button type="button" onClick={(e) => openMenu(e, t.id)} aria-haspopup="menu" aria-label={`Меню чата «${t.title}»`} className={`absolute top-1/2 right-1 grid size-8 max-lg:size-11 max-lg:right-0 -translate-y-1/2 place-items-center text-faint hover:bg-line hover:text-fg focus-visible:opacity-100 lg:group-hover:opacity-100 ${t.id === id || pop?.id === t.id ? '' : 'lg:opacity-0'}`}><Ellipsis size={16} /></button></div>)
+    : tasks && <p className="px-2.5 py-2 text-[13px] text-faint max-lg:px-3 max-lg:text-[15px]">Задач пока нет</p>
   return (
     <div className="relative flex h-dvh animate-arrive flex-col lg:flex-row">
-      <aside className="flex shrink-0 items-center gap-2 border-b border-line px-5 py-3 lg:w-60 lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:p-4">
-        <a href="#/" className="mr-auto lg:mr-0 lg:px-2 lg:pt-1 lg:pb-5"><Logo /></a>
-        <Spaces className="h-9 border border-line px-2.5 text-[13px] hover:bg-raise max-lg:max-w-32 lg:mb-2" />
-        <button onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Задачи" className={`grid size-9 place-items-center border border-line lg:hidden ${menu ? 'bg-raise' : ''}`}><List size={16} /></button>
-        <a href="#/new" aria-label="Новая задача" className="flex h-9 items-center gap-2 border border-line px-2.5 text-[13px] hover:bg-raise sm:px-3 lg:mb-4"><Plus size={14} /><span className="max-sm:hidden">Новая задача</span></a>
-        <nav aria-label="Задачи" className="hidden min-h-0 flex-col gap-0.5 overflow-y-auto lg:flex">{list}</nav>
-        {bad && <p role="alert" className="px-2.5 text-[13px] text-del max-lg:hidden">{bad}</p>}
-        <a href="#/settings" aria-label="Настройки" className="flex h-9 items-center gap-2.5 px-2.5 text-[13px] text-soft transition-colors hover:bg-panel hover:text-fg lg:mt-auto"><Gear size={16} /><span className="max-lg:hidden">Настройки</span></a>
+      {/* На телефоне это шторка слева, на компьютере постоянная колонка. */}
+      <div aria-hidden="true" onClick={() => setMenu(false)} className={`absolute inset-0 z-30 bg-ink/75 transition-opacity duration-300 lg:hidden ${menu ? '' : 'pointer-events-none opacity-0'}`} />
+      <aside onTouchStart={(e) => { swipe.current = e.touches[0].clientX }} onTouchEnd={(e) => { if (e.changedTouches[0].clientX - swipe.current < -60) setMenu(false) }}
+        className={`flex shrink-0 flex-col border-line max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-[min(330px,87vw)] max-lg:border-r max-lg:bg-ink max-lg:px-3 max-lg:pt-2 max-lg:pb-[max(8px,env(safe-area-inset-bottom))] max-lg:transition-[translate,visibility] max-lg:duration-300 max-lg:ease-[cubic-bezier(.16,1,.3,1)] lg:w-60 lg:items-stretch lg:border-r lg:p-4 ${menu ? '' : 'max-lg:invisible max-lg:-translate-x-full'}`}>
+        <div className="flex items-center justify-between max-lg:h-12 max-lg:pl-3"><a href="#/" className="lg:px-2 lg:pt-1 lg:pb-5"><Logo /></a>
+          <button onClick={() => setMenu(false)} aria-label="Закрыть список" className="grid size-11 place-items-center text-soft hover:text-fg lg:hidden"><X size={20} /></button></div>
+        <Spaces className="h-9 border border-line px-2.5 text-[13px] hover:bg-raise max-lg:mt-2 max-lg:h-12 max-lg:px-3 max-lg:text-[15px] lg:mb-2" />
+        <a href="#/new" onClick={() => setMenu(false)} className="flex h-9 shrink-0 items-center gap-2 border border-line px-3 text-[13px] hover:bg-raise max-lg:my-2 max-lg:h-12 max-lg:gap-3 max-lg:text-[15px] lg:mb-4"><Plus size={14} />Новая задача</a>
+        <nav aria-label="Задачи" className="flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain max-lg:flex-1">{list}</nav>
+        {bad && <p role="alert" className="px-2.5 text-[13px] text-del">{bad}</p>}
+        <a href="#/settings" className="flex h-9 shrink-0 items-center gap-2.5 px-2.5 text-[13px] text-soft transition-colors hover:bg-panel hover:text-fg max-lg:mt-2 max-lg:h-12 max-lg:gap-3 max-lg:px-3 max-lg:text-[15px] lg:mt-auto"><Gear size={16} />Настройки</a>
       </aside>
-      {menu && <div className="absolute inset-x-0 top-[61px] bottom-0 z-30 bg-ink/70 lg:hidden" onClick={() => setMenu(false)}>
-        <nav aria-label="Задачи" onClick={(e) => e.stopPropagation()} className="animate-rise flex max-h-[70%] flex-col gap-0.5 overflow-y-auto border-b border-line bg-ink p-3">{list}</nav>
-      </div>}
-      {pop && <div className="fixed inset-0 z-40" onClick={() => setPop(null)} onContextMenu={(e) => { e.preventDefault(); setPop(null) }}>
+      {!task && <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line px-1.5 lg:hidden">
+        <button onClick={() => setMenu(true)} aria-expanded={menu} aria-label="Список чатов" className="grid size-11 place-items-center text-soft hover:text-fg"><Menu size={20} /></button><a href="#/"><Logo /></a></div>}
+      {pop && <div className="fixed inset-0 z-50" onClick={() => setPop(null)} onContextMenu={(e) => { e.preventDefault(); setPop(null) }}>
         <div role="menu" style={{ left: pop.x, top: pop.y }} onClick={(e) => e.stopPropagation()} className="animate-pop absolute w-[190px] border border-line bg-panel p-1 text-[13px] shadow-[0_18px_40px_-12px_rgb(0_0_0/.55)]">
-          <button role="menuitem" autoFocus onClick={() => settings(pop.id)} className="flex h-9 w-full items-center gap-2.5 px-2.5 hover:bg-raise"><Gear size={14} />Настройки чата</button>
-          <button role="menuitem" onClick={() => settings(pop.id, true)} className="flex h-9 w-full items-center gap-2.5 px-2.5 text-del hover:bg-raise"><Trash2 size={14} />Удалить чат</button>
+          <button role="menuitem" autoFocus onClick={() => settings(pop.id)} className="flex h-9 w-full items-center gap-2.5 px-2.5 hover:bg-raise max-lg:h-12 max-lg:text-[15px]"><Gear size={14} />Настройки чата</button>
+          <button role="menuitem" onClick={() => settings(pop.id, true)} className="flex h-9 w-full items-center gap-2.5 px-2.5 text-del hover:bg-raise max-lg:h-12 max-lg:text-[15px]"><Trash2 size={14} />Удалить чат</button>
         </div>
       </div>}
       {edited && <ChatDialog key={edit} task={edited} current={edit === id} removing={removing} onClose={() => setEdit(null)} />}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col"><Expiry />{!id ? <NewTask /> : task ? <Task key={id} task={task} onSettings={() => settings(id)} /> : <Middle>{tasks ? <>Такой задачи нет. Возможно, её удалили.<br /><a href="#/new" className="mt-4 inline-block text-fg underline underline-offset-4">Начать новую</a></> : bad || <Loader2 className="animate-spin text-brand" />}</Middle>}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col"><Expiry />{!id ? <NewTask /> : task ? <Task key={id} task={task} onSettings={() => settings(id)} onMenu={() => setMenu(true)} /> : <Middle>{tasks ? <>Такой задачи нет. Возможно, её удалили.<br /><a href="#/new" className="mt-4 inline-block text-fg underline underline-offset-4">Начать новую</a></> : bad || <Loader2 className="animate-spin text-brand" />}</Middle>}</div>
     </div>
   )
 }
@@ -158,7 +161,8 @@ function App() {
   const door = route.match(/^#\/(login|join)(?:\/(\w+))?$/)
   if (door) return <Login join={door[1] === 'join'} code={door[2]} />
   if (route === '#/rules') return <Rules />
-  if (route === '#/settings') return <Settings />
+  const part = route.match(/^#\/settings(?:\/(\w+))?$/)
+  if (part) return <Settings open={part[1]} />
   const crew = route.match(/^#\/team\/(\w+)$/)
   if (crew) return <JoinTeam key={crew[1]} code={crew[1]} />
   const open = route.match(/^#\/task\/(\w+)$/)
