@@ -2,6 +2,7 @@
 import base64
 import hmac
 import json
+import math
 import re
 import statistics
 import time
@@ -29,6 +30,7 @@ ears = {}         # id разговора → очереди открытых л
 squeezing = set()  # для этих задач сжатие уже заказано
 fresh, least = set(), {}  # только что сжатые; размер сразу после сжатия
 overgrown = None  # что делать, когда разговор вырос; ставит app.py
+squeezed = None   # и когда он сжат
 
 
 def tell(t, item):
@@ -38,16 +40,55 @@ def tell(t, item):
 
 def progress(id):
     a = active.get(id)
-    return {'t': 'compact', 'on': True, 'passed': round(time.time() - a['at'], 1), 'eta': a['eta']} if a and time.time() - a['at'] < 600 else None
+    if a and time.time() - a.at < 600:
+        return {'t': 'compact', 'on': True, 'run': a.at, 'passed': round(time.time() - a.at, 1), 'eta': round(a.total(), 1)}
 
 
-def guess(size):
-    """Сколько секунд займёт пересказ: по прошлым разам, с поправкой на размер."""
-    past = store.get('compacts', [])
-    if not past:
-        return 20
-    usual, sec = statistics.median(p[0] for p in past), statistics.median(p[1] for p in past)
-    return round(min(180, max(3, sec * (0.6 + 0.4 * min(4, size / max(1, usual))))), 1)
+# Пока своих замеров нет: примерно так прошло первое настоящее сжатие, около 75 секунд.
+FIRST = {'size': 26_000, 'model': '', 'wait': 3, 'think': 4000, 'think_s': 32, 'text': 5000, 'text_s': 40}
+
+
+class Squeeze:
+    """Одно сжатие. Время складывается из ожидания, раздумий и самого текста, и по ходу каждая часть уточняется."""
+
+    def __init__(self, size, model, past, now=None):
+        self.at, self.size, self.model = now or time.time(), size, model
+        self.n = {'think': 0, 'text': 0}  # сколько символов пришло
+        self.t = {'think': None, 'text': None}  # когда часть началась
+        near = [p for p in past if p['model'] == model] or past or [FIRST]
+        self.near = sorted(near, key=lambda p: abs(math.log(max(1, p['size']) / max(1, size))))[:12]
+
+    def add(self, part, count, now=None):
+        self.t[part] = self.t[part] or now or time.time()
+        self.n[part] += count
+
+    def rest(self, part, now):
+        """Сколько секунд ещё займёт часть: ждём обычную длину, скорость берём настоящую."""
+        n, sec = self.n[part], now - self.t[part] if self.t[part] else 0
+        longer = [p[part] for p in self.near if p[part] > n]
+        whole = statistics.mean(longer) if longer else n * 1.1
+        rate = self.usual(part)
+        if part == 'text' and not n and self.t['think']:  # по раздумьям уже видно, быстрая ли модель сегодня
+            think, sec_t = self.usual('think'), now - self.t['think']
+            rate *= (self.n['think'] + think * 2) / (sec_t + 2) / think
+        return (whole - n) / ((n + rate * 2) / (sec + 2))
+
+    def usual(self, part):
+        past = [p[part] / p[part + '_s'] for p in self.near if p[part] and p[part + '_s'] > 0.2]
+        return statistics.median(past) if past else 120
+
+    def total(self, now=None):
+        now = now or time.time()
+        left = 0 if self.t['think'] or self.t['text'] else max(0.5, statistics.median(p['wait'] for p in self.near) - (now - self.at))
+        if not self.t['text']:
+            left += self.rest('think', now)
+        return now - self.at + left + self.rest('text', now)
+
+    def record(self, now=None):
+        now = now or time.time()
+        text = self.t['text'] or now
+        think = self.t['think'] or text
+        return {'size': self.size, 'model': self.model, 'wait': round(think - self.at, 2), 'think': self.n['think'], 'think_s': round(text - think, 2), 'text': self.n['text'], 'text_s': round(now - text, 2)}
 
 
 def weigh(t, body):
@@ -63,11 +104,12 @@ def weigh(t, body):
         overgrown(t)
 
 
-async def watch(t, size, send):
-    """Проводит запрос на пересказ и сообщает ленте, когда он начался и закончился."""
-    id, mine = t['id'], {'at': time.time(), 'eta': guess(size)}
+async def watch(t, url, headers, data):
+    """Проводит запрос на пересказ. Модель просим отвечать потоком, чтобы видеть, сколько уже написано, а движку отдаём обычный цельный ответ."""
+    id, mine = t['id'], Squeeze(len(json.dumps(data, ensure_ascii=False)), data['model'], store.get('squeezes', []))
     active[id] = mine
     tell(t, progress(id))
+    trail = []
 
     def end(ok):
         if active.get(id) is mine:
@@ -75,27 +117,54 @@ async def watch(t, size, send):
             fresh.add(id)
             tell(t, {'t': 'compact', 'on': False})
             if ok:
-                store.put('compacts', (store.get('compacts', []) + [[size, round(time.time() - mine['at'], 1)]])[-20:])
+                if squeezed:
+                    squeezed(t)
+                store.put('squeezes', (store.get('squeezes', []) + [mine.record()])[-60:])
+                sec = time.time() - mine.at
+                miss = [round(100 * abs(next((e for a, e in reversed(trail) if a <= sec * k), sec) - sec) / sec) for k in (0.1, 0.5, 0.8)]
+                print(f'compact {id}: {sec:.1f} s, off by {miss} % at 10/50/80 % of the way', flush=True)
+    body = json.dumps({**data, 'stream': True, 'stream_options': {'include_usage': True}}, ensure_ascii=False).encode()
     try:
-        r = await send
+        r = await relay('POST', url, {**headers, 'Accept': 'text/event-stream', 'Accept-Encoding': 'identity'}, body)
     except BaseException:
         end(False)
         raise
-    if not isinstance(r, StreamingResponse):
-        end(False)
+    if not isinstance(r, StreamingResponse) or r.status_code != 200 or 'event-stream' not in r.headers.get('content-type', ''):
+        end(False)  # ошибка или модель не умеет потоком: отдаём как есть
         return r
-    body = r.body_iterator
 
-    async def through():
-        done = False
+    async def whole():
+        out, msg, stop, told, tail, done = {}, {'role': 'assistant', 'content': ''}, None, 0, b'', False
         try:
-            async for part in body:
-                yield part
+            async for part in r.body_iterator:
+                *lines, tail = (tail + part).split(b'\n')
+                for line in lines:
+                    if not line.startswith(b'data:') or line[5:].strip() in (b'', b'[DONE]'):
+                        continue
+                    x = json.loads(line[5:])
+                    if x.get('error'):
+                        raise RuntimeError('Модель прервала пересказ')
+                    out = {**out, **{k: x[k] for k in ('id', 'created', 'model', 'usage') if x.get(k)}}
+                    for c in x.get('choices') or []:
+                        d, stop = c.get('delta') or {}, c.get('finish_reason') or stop
+                        for k, kind in (('reasoning_content', 'think'), ('reasoning', 'think'), ('content', 'text')):
+                            if d.get(k):
+                                msg[k] = msg.get(k, '') + d[k]
+                                mine.add(kind, len(d[k]))
+                if time.time() - told > 0.7:
+                    told = time.time()
+                    now = progress(id)
+                    if now and active.get(id) is mine:
+                        trail.append((now['passed'], now['eta']))
+                        tell(t, now)
+                    yield b' '  # пробел перед JSON ничего не меняет, но так видно, что движок ещё ждёт
+            if not stop:
+                raise RuntimeError('Пересказ оборвался')
+            yield json.dumps({**out, 'object': 'chat.completion', 'choices': [{'index': 0, 'message': msg, 'finish_reason': stop}]}, ensure_ascii=False).encode()
             done = True
         finally:
-            end(done and r.status_code == 200)
-    r.body_iterator = through()
-    return r
+            end(done)
+    return StreamingResponse(whole(), 200, {'content-type': 'application/json'}, background=r.background)
 
 
 def by_token(token):
@@ -148,8 +217,10 @@ async def llm(path: str, req: Request):
     summary = text.startswith(MARK)
     if not summary:
         weigh(t, body)
-    send = relay('POST', f'{store.MODELS}/v1/{path}', {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json', 'Accept': req.headers.get('accept', '*/*')}, body)
-    return await (watch(t, len(body), send) if summary else send)
+    url, headers = f'{store.MODELS}/v1/{path}', {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}
+    if summary and path == 'chat/completions' and not data.get('stream'):
+        return await watch(t, url, headers, data)
+    return await relay('POST', url, {**headers, 'Accept': req.headers.get('accept', '*/*')}, body)
 
 
 def refs(body):

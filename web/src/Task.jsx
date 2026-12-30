@@ -187,7 +187,7 @@ export default function Task({ task, onSettings }) {
     <div className="flex min-h-0 min-w-0 flex-1 animate-rise flex-col">
       <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line px-5 max-md:flex-wrap max-md:py-2.5">
         <div className="min-w-0 flex-1"><h1 className="truncate text-[14px] font-medium">{task.title}</h1>
-          <p className="truncate font-mono text-xs text-faint">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(model)}{tokens > 0 && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}</p></div>
+          <p className="truncate font-mono text-xs text-faint">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(model)}{(tokens > 0 || live.zero > 0) && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}</p></div>
         <span role="status" className="flex shrink-0 items-center gap-1.5 text-[13px] text-soft"><State st={st} />{st.label}</span>
         {task.pr ? <a href={task.pr} target="_blank" rel="noreferrer noopener" className="flex h-9 shrink-0 items-center gap-2 bg-raise px-3 text-[13px] text-add hover:bg-line"><GitPullRequest size={14} />Pull Request</a> : null}
         {task.repo && !running && !queued && task.phase === 'code' && changes?.files.length > 0 && <button onClick={pr} disabled={!!busy} className="flex h-9 shrink-0 items-center gap-2 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60">{busy === 'pr' ? 'Отправляем' : task.pr ? 'Обновить' : 'Создать PR'}</button>}

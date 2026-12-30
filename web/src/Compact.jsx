@@ -3,13 +3,13 @@ import { blend, tone } from './prefs'
 
 const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c)
 
-// Полоса сжатия из тех же лампочек, что и рисунок зверя. now: { at, eta } или null.
+// Полоса сжатия из тех же лампочек, что и рисунок зверя. now: { run, at, eta } или null; eta сервер уточняет на ходу.
 export default function Compact({ now }) {
   const [shown, setShown] = useState(now), [left, setLeft] = useState(now?.eta ?? 0)
-  const canvas = useRef(null), cur = useRef({ now, k: 0, ended: 0 })
+  const canvas = useRef(null), cur = useRef({ now, k: 0, ended: 0, eta: now?.eta, left: null })
   useEffect(() => {
     const c = cur.current
-    if (now) { if (c.now?.at !== now.at) c.k = 0; c.now = now; c.ended = 0; setShown(now); return }
+    if (now) { if (c.now?.run !== now.run) { c.k = 0; c.eta = now.eta; c.left = null } c.now = now; c.ended = 0; setShown(now); return }
     if (!c.now) return
     c.ended = performance.now() // дозажигаем до конца и убираем
     const id = setTimeout(() => { c.now = null; setShown(null) }, 900)
@@ -26,11 +26,13 @@ export default function Compact({ now }) {
       const c = cur.current, w = el.clientWidth, h = el.clientHeight, d = Math.min(devicePixelRatio || 1, 2), u = 5
       if (!w || !c.now) return
       if (el.width !== Math.round(w * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d) }
-      const gone = (Date.now() - c.now.at) / 1000, x = gone / c.now.eta
-      // По оценке доходим до 90%, а если она не сбылась, ползём дальше всё медленнее.
-      const aim = c.ended ? 1 : x < 1 ? x * 0.9 : 0.9 + 0.09 * (1 - Math.exp(1 - x))
-      c.k += (aim - c.k) * (c.ended ? 0.25 : 0.12)
-      setLeft(c.ended ? 0 : Math.max(0, Math.ceil(c.now.eta - gone)))
+      const gone = (Date.now() - c.now.at) / 1000
+      c.eta += (c.now.eta - c.eta) * 0.08 // новую оценку принимаем плавно
+      const x = Math.min(0.985, gone / Math.max(c.eta, gone + 0.3)), rest = Math.max(0, Math.ceil(c.eta - gone))
+      c.k = Math.max(c.k, c.k + ((c.ended ? 1 : x) - c.k) * (c.ended ? 0.25 : 0.12)) // назад полоса не ходит
+      // Вверх число меняем, только если оценка выросла заметно, чтобы оно не дёргалось.
+      if (c.left === null || rest < c.left || rest > c.left * 1.15 + 1) c.left = rest
+      setLeft(c.ended ? 0 : c.left)
       g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h)
       const cols = Math.floor(w / u), rows = Math.floor(h / u), head = c.k * cols
       for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {

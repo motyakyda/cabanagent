@@ -176,6 +176,11 @@ def human(detail):
     return 'Агент остановился из-за ошибки.'
 
 
+def spent(stats):
+    use = [(m.get('accumulated_token_usage') or {}) for m in ((stats or {}).get('usage_to_metrics') or {}).values()]
+    return sum(u.get('prompt_tokens', 0) + u.get('completion_tokens', 0) for u in use)
+
+
 def items(ev, root):
     """Одно событие движка → шаги сайта. Действие и его результат связаны общим id."""
     k, id = ev.get('kind'), ev.get('tool_call_id') or ev.get('id')
@@ -256,8 +261,7 @@ def items(ev, root):
         if key == 'full_state' and isinstance(v, dict):
             return [{'t': 'status', 'status': v.get('execution_status')}]
         if key == 'stats' and isinstance(v, dict):
-            use = [(m.get('accumulated_token_usage') or {}) for m in (v.get('usage_to_metrics') or {}).values()]
-            return [{'t': 'usage', 'tokens': sum(u.get('prompt_tokens', 0) + u.get('completion_tokens', 0) for u in use)}]
+            return [{'t': 'usage', 'tokens': spent(v)}]
     return []
 
 

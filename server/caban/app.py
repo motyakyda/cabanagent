@@ -872,7 +872,23 @@ def autocompact(t):
         gate.squeezing.discard(t['id'])
 
 
-gate.overgrown = autocompact
+def zero(t):
+    """После сжатия счётчик токенов в чате начинается заново: запоминаем, сколько было потрачено к этому моменту."""
+    async def go():
+        conv = t['convs'][-1]
+        await asyncio.sleep(1.5)  # движок успеет учесть сам пересказ
+        try:
+            if boxes.awake(t['n']):
+                n = engine.spent((await engine.call(t['n'], 'GET', f'/api/conversations/{conv}')).get('stats'))
+                store.patch(t['id'], zero={'conv': conv, 'tokens': n})
+                gate.tell(t, {'t': 'zero', 'tokens': n})
+        except Trouble as e:
+            print('zero', t['id'], e, flush=True)
+    if t['convs']:
+        bg(go())
+
+
+gate.overgrown, gate.squeezed = autocompact, zero
 
 
 class Limit(BaseModel):
@@ -980,7 +996,8 @@ async def stream(id: str, u=Task):
                             i['by'] = (names() + [''] * (seen + 1))[seen] if u.get('team') else ''
                             seen += 1
                     return batch
-                yield sse([{'t': 'reset'}, *named(past)])
+                since = t.get('zero') or {}
+                yield sse([{'t': 'reset'}, *named(past), *([{'t': 'zero', 'tokens': since['tokens']}] if since.get('conv') == t['convs'][-1] else [])])
                 second = len(t['convs']) > 1
                 async for batch in engine.follow(b, t['convs'][-1], root):
                     if batch is None:
