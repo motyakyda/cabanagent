@@ -123,7 +123,7 @@ async def converse(t, text, plan=False):
         'conversation_id': id, 'autotitle': False,  # название берём из задачи, лишний платный запрос не нужен
         'agent': {'kind': 'Agent', 'llm': llm, 'tools': [{'name': n} for n in tools], 'agent_context': {'system_message_suffix': suffix},
                   'system_prompt_kwargs': {'llm_security_analyzer': True},
-                  'condenser': {'kind': 'LLMSummarizingCondenser', 'llm': {**llm, 'usage_id': 'condenser'}, 'max_size': 160, 'keep_first': 2}},
+                  'condenser': {'kind': 'LLMSummarizingCondenser', 'llm': {**llm, 'usage_id': 'condenser'}, 'max_size': 1000, 'keep_first': 2}},
         'workspace': {'kind': 'LocalWorkspace', 'working_dir': folder(t['id'])},
         'confirmation_policy': {'kind': 'NeverConfirm'} if plan else ask, 'max_iterations': 300})
     if not plan and t['ask'] != 'never':
@@ -174,11 +174,6 @@ def human(detail):
         if any(k in d for k in keys):
             return text
     return 'Агент остановился из-за ошибки.'
-
-
-def spent(stats):
-    use = [(m.get('accumulated_token_usage') or {}) for m in ((stats or {}).get('usage_to_metrics') or {}).values()]
-    return sum(u.get('prompt_tokens', 0) + u.get('completion_tokens', 0) for u in use)
 
 
 def items(ev, root):
@@ -261,7 +256,8 @@ def items(ev, root):
         if key == 'full_state' and isinstance(v, dict):
             return [{'t': 'status', 'status': v.get('execution_status')}]
         if key == 'stats' and isinstance(v, dict):
-            return [{'t': 'usage', 'tokens': spent(v)}]
+            last = ((v.get('usage_to_metrics') or {}).get('agent') or {}).get('accumulated_token_usage') or {}
+            return [{'t': 'usage', 'tokens': last.get('per_turn_token') or 0}]  # размер разговора на последнем шаге
     return []
 
 

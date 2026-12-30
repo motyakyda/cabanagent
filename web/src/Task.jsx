@@ -5,7 +5,7 @@ import Worker, { useFolded } from './Worker'
 import Browser from './Browser'
 import Compact from './Compact'
 import { Composer, Count, Diff } from './session'
-import { api, FREE, loadTasks, stateOf, useStream, nameOf } from './api'
+import { api, FREE, loadTasks, stateOf, useMe, useStream, nameOf } from './api'
 import { setHere } from './prefs'
 
 const verbs = { read: ['Читает', 'Прочитал', FileText], find: ['Ищет', 'Искал', Search], edit: ['Правит', 'Изменил', Pencil], run: ['Запускает', 'Запустил', Terminal], web: ['В браузере', 'Браузер', Globe], tool: ['Работает', 'Сделал', Wrench] }
@@ -128,6 +128,10 @@ export default function Task({ task, onSettings, onMenu }) {
   const [tab, setTab] = useState('diff'), [view, setView] = useState('chat'), [focus, setFocus] = useState(null)
   const [changes, setChanges] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState('')
   const box = useRef(null), stick = useRef(true), folded = useFolded()
+  // Размер разговора рядом с порогом: видно, когда начнётся автокомпакт.
+  const limit = useMe()?.compact, k = Math.round(tokens / 1000)
+  const weight = items.length > 1 && (limit ? `${k} из ${Math.round(limit / 1000)} тыс. токенов` : tokens > 0 && `${k} тыс. токенов`)
+  const [later, setLater] = useState(false)
   const running = st.kind === 'run', queued = st.kind === 'wait'
   const [said, setSaid] = useState(null)
   // После одобрения плана начинается новый разговор: лента открывается заново.
@@ -156,7 +160,8 @@ export default function Task({ task, onSettings, onMenu }) {
   const change = (m) => { setChosen(m); setErr(''); api(`/tasks/${id}`, { model: m }, 'PATCH').then(loadTasks).catch((e) => setErr(e.message)).finally(() => setChosen(null)) }
   useEffect(() => { setHere(model === FREE) }, [model])
   useEffect(() => () => setHere(null), [])
-  const compact = () => { stick.current = true; return act('compact', () => api(`/tasks/${id}/compact`, {})) }
+  const compact = () => { stick.current = true; return act('compact', () => api(`/tasks/${id}/compact`, {}).then((r) => setLater(!!r.later))) }
+  useEffect(() => { if (live.compact || !running) setLater(false) }, [!!live.compact, running])
   const stop = () => act('stop', () => api(`/tasks/${id}/stop`, {}).then(loadTasks))
   const resume = () => act('resume', () => api(`/tasks/${id}/resume`, {}).then(loadTasks))
   const approve = () => act('run', async () => { await api(`/tasks/${id}/run`, {}); await loadTasks() })
@@ -188,8 +193,8 @@ export default function Task({ task, onSettings, onMenu }) {
       <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line px-5 max-lg:pl-1.5 max-md:flex-wrap max-md:gap-x-1 max-md:gap-y-0 max-md:border-b-0 max-md:pr-1.5">
         <button onClick={onMenu} aria-label="Список чатов" className="grid size-11 shrink-0 place-items-center text-soft hover:text-fg lg:hidden"><Menu size={20} /></button>
         <div className="min-w-0 flex-1 max-md:basis-[calc(100%-6.5rem)]"><h1 className="truncate text-[14px] font-medium max-md:text-[15px]">{task.title}</h1>
-          <p className="flex items-center gap-1.5 text-[13px] text-soft md:hidden"><State st={st} size={13} /><span className="truncate">{st.label}{(tokens > 0 || live.zero > 0) && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}{task.repo && ` · ${task.repo}`}</span></p>
-          <p className="truncate font-mono text-xs text-faint max-md:hidden">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(model)}{(tokens > 0 || live.zero > 0) && ` · ${tokens > 999 ? `${Math.round(tokens / 1000)} тыс.` : tokens} токенов`}</p></div>
+          <p className="flex items-center gap-1.5 text-[13px] text-soft md:hidden"><State st={st} size={13} /><span className="truncate">{st.label}{weight && ` · ${weight}`}{task.repo && ` · ${task.repo}`}</span></p>
+          <p className="truncate font-mono text-xs text-faint max-md:hidden">{task.repo ? `${task.repo} / ${task.branch}` : 'без репозитория'} · {nameOf(model)}{weight && ` · ${weight}`}</p></div>
         <span role="status" className="flex shrink-0 items-center gap-1.5 text-[13px] text-soft max-md:sr-only"><State st={st} />{st.label}</span>
         {task.pr ? <a href={task.pr} target="_blank" rel="noreferrer noopener" className="flex h-9 shrink-0 items-center gap-2 bg-raise px-3 text-[13px] text-add hover:bg-line max-md:order-last max-md:mx-2.5 max-md:mb-2 max-md:h-11 max-md:flex-1 max-md:justify-center"><GitPullRequest size={14} />Pull Request</a> : null}
         {task.repo && !running && !queued && task.phase === 'code' && changes?.files.length > 0 && <button onClick={pr} disabled={!!busy} className="flex h-9 shrink-0 items-center gap-2 bg-brand px-4 text-[13px] font-medium text-ink transition-colors hover:bg-fg disabled:opacity-60 max-md:order-last max-md:mx-2.5 max-md:mb-2 max-md:h-11 max-md:flex-1 max-md:justify-center max-md:text-[15px]">{busy === 'pr' ? 'Отправляем' : task.pr ? 'Обновить' : 'Создать PR'}</button>}
@@ -204,7 +209,7 @@ export default function Task({ task, onSettings, onMenu }) {
           <div ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60 }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 max-md:px-4 max-md:py-4">
             {items.filter((s) => !asked.includes(s)).map((s) => <Item key={s.id} s={s} active={running} live={s.live && running} onOpen={(t, path) => { setTab(t); setFocus({ path }); setView('work') }} onRetry={s === lastError && status === 'error' ? resume : null} />)}
             {said && !heard && <p className="my-3 bg-raise px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap opacity-60">{said.text}</p>}
-            {busy === 'compact' && !live.compact && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />Готовлюсь сжать разговор</p>}
+            {(busy === 'compact' || later) && !live.compact && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />{later ? 'Сожму разговор сразу после этого шага и продолжу' : 'Готовлюсь сжать разговор'}</p>}
             {task.error && status !== 'failed' && <p role="alert" className="my-3 flex items-center gap-2.5 text-[14px]"><AlertTriangle size={15} className="shrink-0 text-del" />{task.error}</p>}
             {queued && <div className="my-3 flex animate-rise flex-wrap items-center gap-x-4 gap-y-2 border border-line px-4 py-3 text-[14px]"><Clock size={15} className="shrink-0 text-brand" /><span>{task.place > 1 ? `Перед тобой в очереди: ${task.place - 1}` : 'Ты следующий'}<span className="block text-[13px] text-faint">Запустится само, вкладку можно закрыть</span></span><button onClick={stop} className="ml-auto text-[13px] text-soft underline underline-offset-4 hover:text-fg">Выйти из очереди</button></div>}
             {running && !live.compact && !items.some((i) => isStep(i) && i.live) && <p className="flex items-center gap-2.5 py-1.5 text-[13px] text-faint"><Loader2 size={14} className="animate-spin text-brand" />{status === 'waking' ? 'Включаю песочницу, секунд 15' : status === 'setup' ? (task.repo ? 'Скачиваю репозиторий' : 'Готовлю папку') : 'Думает'}</p>}

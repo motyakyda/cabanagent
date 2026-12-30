@@ -22,7 +22,8 @@ deny = lambda code, text: JSONResponse({'error': {'message': text, 'type': 'caba
 
 
 # Компакт. Все запросы к модели идут через шлюз, поэтому здесь видно и размер разговора, и начало и конец сжатия.
-LIMITS = 16_000, 1_000_000  # со скольких токенов можно сжимать, а 0 выключает
+WINDOW = 1_000_000  # контекст DeepSeek V4.1 Flash по документации
+LIMITS = 16_000, 800_000  # со скольких токенов можно сжимать, а 0 выключает
 USUAL = 64_000
 MARK = 'You are maintaining a context-aware state summary'  # начало инструкции, с которой движок просит пересказ
 active = {}       # id задачи → сжатие, которое идёт сейчас
@@ -91,17 +92,52 @@ class Squeeze:
         return {'size': self.size, 'model': self.model, 'wait': round(think - self.at, 2), 'think': self.n['think'], 'think_s': round(text - think, 2), 'text': self.n['text'], 'text_s': round(now - text, 2)}
 
 
-def weigh(t, body):
-    """Примерный размер разговора в токенах. Перерос порог из настроек: заказываем сжатие."""
-    id, size = t['id'], len(re.sub(rb'data:image/[^"]+', b'', body)) // 4
+def edge(model):
+    """Размер, больше которого разговор не пускаем: пятая часть контекста остаётся на ответ и следующий шаг."""
+    return int(store.get('windows', {}).get(model, WINDOW) * 0.8)
+
+
+def weigh(t, size):
+    """Модель прочитала size токенов. Разговор перерос порог или почти занял контекст: заказываем сжатие."""
+    id = t['id']
     if id in fresh:
         fresh.discard(id)
         least[id] = size
-    limit = t['user'].get('compact', USUAL)
-    # После сжатия ждём, пока разговор заметно подрастёт, иначе сжимали бы на каждом шаге.
-    if limit and overgrown and id not in squeezing and size > max(limit, least.get(id, 0) * 1.25):
+    store.patch(id, size=size)
+    tell(t, {'t': 'size', 'tokens': size})
+    limit, top = (store.user(t['n']) or t['user']).get('compact', USUAL), edge(t['model'])
+    # После сжатия ждём, пока разговор заметно подрастёт, иначе сжимали бы на каждом шаге. У края контекста ждать нельзя.
+    if overgrown and id not in squeezing and (size > top or limit and size > max(limit, least.get(id, 0) * 1.25)):
         squeezing.add(id)
         overgrown(t)
+
+
+FULL = re.compile(r'context.{0,20}(?:length|window|limit)|prompt is too long|too many tokens', re.I)
+
+
+def measured(t, r, rough):
+    """Пропускает ответ модели насквозь и в конце узнаёт из него настоящий размер разговора."""
+    body = r.body_iterator
+
+    async def through():
+        parts = []
+        async for part in body:
+            parts.append(part)
+            yield part
+        try:
+            x = json.loads(b''.join(parts))
+        except ValueError:
+            x = {}
+        x = x if isinstance(x, dict) else {}
+        if r.status_code == 200:
+            use = x.get('usage') or {}
+            weigh(t, (use.get('prompt_tokens') or 0) + (use.get('completion_tokens') or 0) or rough)
+        elif r.status_code in (400, 413) and FULL.search(said := json.dumps(x, ensure_ascii=False)):
+            # Контекст у модели меньше, чем мы думали. Движок сожмёт разговор сам, а мы запомним предел.
+            m = re.search(r'maximum context length (?:is|of) (\d{4,})', said)
+            store.put('windows', {**store.get('windows', {}), t['model']: max(20_000, int(m[1]) if m else rough)})
+    r.body_iterator = through()
+    return r
 
 
 async def watch(t, url, headers, data):
@@ -215,12 +251,13 @@ async def llm(path: str, req: Request):
     text = first.get('content') if isinstance(first, dict) else ''
     text = text if isinstance(text, str) else ''.join(c.get('text', '') for c in text or [] if isinstance(c, dict))
     summary = text.startswith(MARK)
-    if not summary:
-        weigh(t, body)
     url, headers = f'{store.MODELS}/v1/{path}', {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}
     if summary and path == 'chat/completions' and not data.get('stream'):
         return await watch(t, url, headers, data)
-    return await relay('POST', url, {**headers, 'Accept': req.headers.get('accept', '*/*')}, body)
+    r = await relay('POST', url, {**headers, 'Accept': req.headers.get('accept', '*/*'), 'Accept-Encoding': 'identity'}, body)
+    if summary or not isinstance(r, StreamingResponse):
+        return r
+    return measured(t, r, len(re.sub(rb'data:image/[^"]+', b'', body)) // 4)
 
 
 def refs(body):

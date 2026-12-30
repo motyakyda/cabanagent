@@ -80,24 +80,24 @@ const take = ({ models, ...me }) => { setMe(me); setModels(models) }
 const hub = (me) => { setMe(me); refresh() }
 
 const asks = { risky: 'Перед опасными командами, по оценке модели.', all: 'Перед каждым действием. Надёжно, но медленно.', never: 'Делает всё сам. Наружу правки всё равно уходят только по твоей кнопке.' }
-const limits = { 0: 'Выключен. Сожмёт только очень длинный разговор, чтобы он не сломался.', 32000: 'Сжимает часто. Дешевле, но агент быстрее забывает подробности.', 64000: 'Сжимает, когда разговор дорастёт примерно до 64 тыс. токенов.', 100000: 'Сжимает редко. Агент помнит больше, но каждый шаг дороже.' }
+const limits = { 0: 'Выключен. Сожмёт, только когда память модели почти кончится, примерно на 800 тыс. токенов.', 32000: 'Сжимает часто. Дешевле, но агент быстрее забывает подробности.', 64000: 'Сжимает, когда разговор дорастёт примерно до 64 тыс. токенов.', 100000: 'Сжимает редко. Агент помнит больше, но каждый шаг дороже.' }
 function AutoCompact() {
-  const me = useMe(), [err, setErr] = useState(''), [open, setOpen] = useState(false), [text, setText] = useState('')
+  const me = useMe(), [err, setErr] = useState(''), [open, setOpen] = useState(false), [text, setText] = useState(String(me.compact / 1000).replace('.', ','))
   const items = [[0, 'Выкл'], [32000, '32 тыс.'], [64000, '64 тыс.'], [100000, '100 тыс.']]
-  const own = !items.some(([id]) => id === me.compact), size = `${me.compact / 1000} тыс.`.replace('.', ',')
+  const own = !items.some(([id]) => id === me.compact), form = open || own, size = `${me.compact / 1000} тыс.`.replace('.', ',')
   const set = (limit) => { setErr(''); return api('/compact', { limit }, 'PUT').then((x) => { setMe(x); setOpen(false) }, (e) => setErr(e.message)) }
-  const pick = (id) => { setErr(''); if (id !== 'own') return set(id); setText(me.compact ? String(me.compact / 1000) : ''); setOpen(true) }
+  const pick = (id) => { setErr(''); if (id !== 'own') return set(id); setText(me.compact ? String(me.compact / 1000).replace('.', ',') : ''); setOpen(true) }
   const save = (e) => {
     e.preventDefault()
     const n = Math.round(parseFloat(text.replace(',', '.')) * 1000)
-    if (!(n >= 16000 && n <= 1000000)) return setErr('Нужно число от 16 до 1000')
+    if (!(n >= 16000 && n <= 800000)) return setErr('Нужно число от 16 до 800')
     set(n)
   }
-  return <Row name="Автокомпакт" hint={<>{limits[me.compact] || `Сжимает, когда разговор дорастёт примерно до ${size} токенов.`} Действует во всех чатах сразу.{err && <span role="alert" className="block text-del">{err}</span>}</>}>
+  return <Row name="Автокомпакт" hint={<>{limits[me.compact] || `Сжимает, когда разговор дорастёт примерно до ${size} токенов.`} Работает и посреди задачи: агент сожмёт разговор между шагами и продолжит. Текущий размер виден в шапке чата.{err && <span role="alert" className="block text-del">{err}</span>}</>}>
     {me.boss ? <div className="grid justify-items-start gap-2 max-sm:w-full sm:justify-items-end">
-      <Pick label="Автокомпакт" value={open || own ? 'own' : me.compact} onPick={pick} items={[...items, ['own', own && !open ? size : 'Своё']]} />
-      {open && <form onSubmit={save} className="flex items-center gap-2">
-        <input autoFocus value={text} onChange={(e) => { setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr('') }} inputMode="decimal" aria-label="Порог в тысячах токенов" aria-invalid={!!err} placeholder="80" className={`${field} h-10 w-20 px-3 tabular-nums`} />
+      <Pick label="Автокомпакт" value={form ? 'own' : me.compact} onPick={pick} items={[...items, ['own', 'Своё']]} />
+      {form && <form onSubmit={save} className="flex items-center gap-2">
+        <input autoFocus={open} value={text} onChange={(e) => { setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr('') }} inputMode="decimal" aria-label="Порог в тысячах токенов" aria-invalid={!!err} placeholder="80" className={`${field} h-10 w-20 px-3 tabular-nums`} />
         <span className="text-[14px] text-soft">тыс. токенов</span><button className={btn}>Сохранить</button>
       </form>}
     </div> : <span className="shrink-0 text-[14px] text-soft">{own ? size : items.find(([id]) => id === me.compact)[1]}</span>}

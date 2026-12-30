@@ -740,7 +740,7 @@ async def carry_out(t):
         raise Trouble('План ещё не готов.')
     asked = '\n\n'.join(i['text'] for i in past if i['t'] == 'user')
     conv = await engine.converse(t, f'Задача:\n{asked}\n\nПользователь одобрил план:\n{plan}\n\nВыполни его.')
-    store.patch(t['id'], convs=t['convs'] + [conv], phase='code')
+    store.patch(t['id'], convs=t['convs'] + [conv], phase='code', size=None)
 
 
 @app.get('/api/tasks')
@@ -847,7 +847,11 @@ async def compact(u, id):
     b = await boxes.wake(u['n'])
     conv = t['convs'][-1]
     if (await engine.states(b, [conv]))[conv] in BUSY:
-        raise stop(409, 'Дождись, пока агент закончит, и повтори /compact')
+        # Агента не останавливаем: движок сожмёт разговор сразу после текущего шага и продолжит.
+        if id not in gate.squeezing:
+            gate.squeezing.add(id)
+            autocompact(t)
+        return {'later': True}
     try:
         await engine.call(u['n'], 'POST', f'/api/conversations/{conv}/condense', 600)
     except Trouble:
@@ -872,23 +876,13 @@ def autocompact(t):
         gate.squeezing.discard(t['id'])
 
 
-def zero(t):
-    """После сжатия счётчик токенов в чате начинается заново: запоминаем, сколько было потрачено к этому моменту."""
-    async def go():
-        conv = t['convs'][-1]
-        await asyncio.sleep(1.5)  # движок успеет учесть сам пересказ
-        try:
-            if boxes.awake(t['n']):
-                n = engine.spent((await engine.call(t['n'], 'GET', f'/api/conversations/{conv}')).get('stats'))
-                store.patch(t['id'], zero={'conv': conv, 'tokens': n})
-                gate.tell(t, {'t': 'zero', 'tokens': n})
-        except Trouble as e:
-            print('zero', t['id'], e, flush=True)
-    if t['convs']:
-        bg(go())
+def light(t):
+    """Разговор сжат: новый размер станет известен на следующем шаге, а пока счётчик на нуле."""
+    store.patch(t['id'], size=0)
+    gate.tell(t, {'t': 'size', 'tokens': 0})
 
 
-gate.overgrown, gate.squeezed = autocompact, zero
+gate.overgrown, gate.squeezed = autocompact, light
 
 
 class Limit(BaseModel):
@@ -898,7 +892,7 @@ class Limit(BaseModel):
 @app.put('/api/compact')
 def set_compact(b: Limit, u=Boss):
     if b.limit and not gate.LIMITS[0] <= b.limit <= gate.LIMITS[1]:
-        raise stop(400, 'Порог может быть от 16 до 1000 тысяч токенов')
+        raise stop(400, 'Порог может быть от 16 до 800 тысяч токенов')
     return fresh(u, compact=b.limit)
 
 
@@ -996,8 +990,7 @@ async def stream(id: str, u=Task):
                             i['by'] = (names() + [''] * (seen + 1))[seen] if u.get('team') else ''
                             seen += 1
                     return batch
-                since = t.get('zero') or {}
-                yield sse([{'t': 'reset'}, *named(past), *([{'t': 'zero', 'tokens': since['tokens']}] if since.get('conv') == t['convs'][-1] else [])])
+                yield sse([{'t': 'reset'}, *named(past), *([{'t': 'size', 'tokens': t['size']}] if t.get('size') is not None else [])])
                 second = len(t['convs']) > 1
                 async for batch in engine.follow(b, t['convs'][-1], root):
                     if batch is None:
